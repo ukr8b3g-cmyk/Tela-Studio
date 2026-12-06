@@ -1043,7 +1043,7 @@ function wire(){
   const duration=$('durationSeconds'),choices=$('durationChoices'),menu=$('durationMenu');
   function commitDuration(seconds){
     const frames=durationFrames(seconds);
-    if(frames===null){notice(tr('有効な秒数を1秒以上で入力してください。'),true);fillDuration();return;}
+    if(frames===null){notice(tr('有効な秒数を入力してください。'),true);fillDuration();return;}
     const s=active();
     if(s.frames!==frames)delete s.adopted;
     s.requestedSeconds=seconds;s.frames=frames;

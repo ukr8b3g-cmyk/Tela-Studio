@@ -79,6 +79,8 @@ An existing model library also works. Open **Models & LoRA → Model Folder → 
 
 The preset uses LCM, six steps, CFG 1, LoRA strength 1 in Branch mode, and video/audio shift 12/3. The example uses seed 42, source aspect ratio, a **384 × 504** MP4 and 124 frames at 24 fps (**5.17 s**) with generated audio. Output dimensions, length, prompt and seed are editable. Choose **File → New Project** for a blank shot.
 
+**Target Seconds** starts at 5. The menu offers 5, 10 and 15 seconds. Type any supported duration directly, including values outside the menu. Studio aligns the actual duration to Tela's frame grid and shows it below the field.
+
 Use **Ref2VA · Pika 6 Steps** when you need reference images or a guide video. **piFlow X2-Stream** is optional and uses a separately configured ComfyUI environment. For that workflow, set `TELA_COMFY_ROOT` to the ComfyUI folder and `TELA_COMFY_PYTHON` to its Python executable. Set `TELA_COMFY_SITE` when using a separate package directory. Follow the [X2-Stream setup instructions](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream) for nodes and weights.
 
 ## Example files and measurements
@@ -116,6 +118,8 @@ RTX 40でもNVFP4はモデル欄から手動で選べます。Sfumatoの公式Te
 プリセットはGPU判定に応じてINT4またはNVFP4を選びます。モデルと対応LoRAは適用後も変更できます。生成結果はプレビューと履歴に表示され、**履歴 → 詳細** で実行設定や使ったファイルを確認できます。MP4は `outputs` に保存されます。追加の保存先は **設定 → 保存・進捗** から選べます。
 
 作例は素材比率を使った384 × 504、5.17秒、音声付きです。シード42、LCM、6ステップ、LoRA強度1のBranchで生成します。画像・プロンプト・設定は編集できます。空の状態から始める場合は **ファイル → 新規プロジェクト** を選びます。
+
+**目標秒数**の初期値は5秒で、候補は5・10・15秒です。候補にない秒数も直接入力できます。Telaが処理できるフレーム数に合わせた実際の長さは、入力欄の下に表示されます。
 
 ### 作例と測定データ
 

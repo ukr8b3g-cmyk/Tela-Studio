@@ -413,7 +413,7 @@ function renderRequest(raw){
   const s={...migrateX2Shot(raw)};
   if(s.mode!=='still'&&s.requestedSeconds!=null){
     const frames=durationFrames(s.requestedSeconds);
-    if(frames===null)fail('有効な秒数を1秒以上で入力してください。');
+    if(frames===null)fail('有効な秒数を入力してください。');
     s.frames=frames;
   }
   return s;

@@ -510,6 +510,6 @@ export default {
   "画素数は正の値を入力してください。": "Enter a positive value for megapixels.",
   "出力寸法を確認してください。": "Check the output dimensions.",
   "幅と高さは1～16384の整数で指定してください。": "Enter width and height as whole numbers from 1 through 16384.",
-  "有効な秒数を1秒以上で入力してください。": "Enter a valid duration of at least one second.",
+  "有効な秒数を入力してください。": "Enter a valid positive duration in seconds.",
   "実験版": "Experimental"
 };
