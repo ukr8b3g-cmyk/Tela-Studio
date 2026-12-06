@@ -2,9 +2,13 @@
 
 # Tela Studio · Experimental
 
+![Tela Studio showing the cafe start image, editable prompt, five-second target, and generated clip on the timeline](docs/screenshots/studio-overview.jpg)
+
 **v0.1.0-beta.1**
 
 Tela Studio is a local Windows interface for generating MiniMax H3 videos with [Tela](https://github.com/sfumato-ai/tela). Import media, edit shots on a timeline, and inspect the models and settings used for each result. The first project includes an opening image and an editable prompt for a five-second clip.
+
+In the screenshot, the center preview shows the included start image, the Shot Editor on the right shows the [sample prompt](examples/first-shot.txt), and the timeline shows the generated clip.
 
 This is an experimental pre-release. Tela is actively developed, and later engine builds may change model support and output. Use the engine and text encoder together as described below.
 
@@ -66,7 +70,15 @@ Download the selected file from `dit/` and put it in `models/diffusion_models/`.
 | `loras` | [`pika_h3_flex_fl2va_comfy_bf16.safetensors`](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/main/comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors) | **FL2VA · Pika 6 Steps**, first clip. |
 | `loras` | [`pika_h3_flex_ref2va_v1_bf16.safetensors`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) | **Ref2VA · Pika 6 Steps**, when using reference media. |
 
-An existing model library also works. Open **Models & LoRA → Model Folder → Change…** to point to its root, or **Browse…** to select files individually. Use **Rescan** after adding files while Studio is open. A shared library or symbolic link saves disk space. Each encoder and VAE can be selected independently, including the video encoder and decoder. See the [upstream model directory layout](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md#model-directory--weights) and the [MiniMax H3 model license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
+### Choose models in Studio
+
+![Expanded Models & LoRA panel with buttons to browse for model, LoRA, text encoder, and VAE files](docs/screenshots/studio-models.jpg)
+
+1. Open **Models & LoRA** in the Shot Editor. Use **Model Folder → Change…** to select an existing library, or **Browse…** to select an individual file. After adding files to the folder, click **Rescan**.
+2. Use **Add LoRA** to add an adapter. Set each LoRA's weight and application method on its own row.
+3. Choose the text encoder and each VAE separately. The video encoder and decoder have separate fields. **Auto** lets Tela resolve the file when generation runs. **Files from Last Generation** lists the files recorded for the latest run of this shot.
+
+A shared model folder or symbolic link saves disk space. See the [upstream model directory layout](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md#model-directory--weights) and the [MiniMax H3 model license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
 
 ## Generate the first clip
 
@@ -94,6 +106,8 @@ Use **Ref2VA · Pika 6 Steps** when you need reference images or a guide video. 
 
 Telaを使ってMiniMax H3の動画を作るWindows向けローカルUIです。素材の配置、ショット編集、タイムライン、プレビュー、生成履歴をブラウザーで操作できます。初回起動時は約5秒の作例を読み込みます。Tela本体は開発中のため、エンジンのビルドに対応したモデルとテキストエンコーダーを選んでください。
 
+冒頭の画面では、中央に作例の開始画像、右側に編集できるプロンプト、下のタイムラインに生成済み動画が表示されています。 [作例のプロンプト全文](examples/first-shot.txt)
+
 ### インストール
 
 1. [リリース](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases)から `Tela-Studio-v0.1.0-beta.1-win-x64.zip` を取得し、書き込み可能なフォルダーに解凍します。[Node.jsのWindows x64向けLTS](https://nodejs.org/en/download)をインストールします。Node.jsは22.12以降を使用します。
@@ -109,7 +123,9 @@ Telaを使ってMiniMax H3の動画を作るWindows向けローカルUIです。
 
 RTX 40でもNVFP4はモデル欄から手動で選べます。Sfumatoの公式Tela向けNVFP4チェックポイントはBlackwell用です。別のGPUで試す場合は、その重みとGPUに対応したエンジンの実行ファイルを `TELA_BIN` で指定してください。 [NVFP4の対応GPU](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4)
 
-既存のモデルを使う場合は、**モデル・LoRA → モデルフォルダー → 変更…** でフォルダーを選ぶか、各欄の **参照…** でファイルを指定します。起動後に追加したファイルは **再読み込み** で反映できます。
+右側の **モデル・LoRA** を開くと、使用モデル、LoRA、テキストエンコーダー、各VAEの選択欄が並びます。既存のモデル棚は **モデルフォルダー → 変更…** で指定します。ファイルを個別に使う場合は各欄の **参照…** を、起動後にフォルダーへ追加した場合は **再読み込み** を使います。
+
+動画VAEはエンコード用とデコード用を別々に選べます。**自動**では生成時にTelaがファイルを選びます。実際に記録されたファイル名は、同じ欄の下にある **前回の実行ファイル** で確認できます。 [モデル設定のスクリーンショット](#choose-models-in-studio)
 
 ### 初回の作例を生成
 
