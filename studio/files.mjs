@@ -1,0 +1,52 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
+
+const exec=promisify(execFile);
+export const roles={'text-encoder':'text_encoders','video-vae':'vae','video-vae-decode':'vae','image-vae':'vae','audio-vae':'vae','dwd-adapter':'adapters'};
+const supported=name=>/\.safetensors$/i.test(name);
+export function scan(root,group){
+  const base=path.join(root,group),files=[];
+  function visit(dir){
+    for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+      const file=path.join(dir,e.name);
+      if(e.isDirectory())visit(file);
+      else if(supported(e.name)&&fs.statSync(file,{throwIfNoEntry:false})?.isFile())files.push(path.relative(base,file));
+    }
+  }
+  if(fs.statSync(base,{throwIfNoEntry:false})?.isDirectory())visit(base);
+  return files.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+}
+export function weight(root,group,name){
+  if(typeof name!=='string'||!supported(name))throw Error('互換性のあるsafetensorsファイルを選んでください。');
+  const file=path.resolve(root,group,name);
+  if(!fs.statSync(file,{throwIfNoEntry:false})?.isFile())throw Error('ファイルが見つかりません。 '+file);
+  return file;
+}
+export function directory(value){
+  if(typeof value!=='string'||!path.isAbsolute(value)||!fs.statSync(value,{throwIfNoEntry:false})?.isDirectory())throw Error('存在するフォルダーの絶対パスを選んでください。');
+  return path.normalize(value);
+}
+export async function pick(kind,start){
+  if(!['folder','model'].includes(kind))throw Error('選択の種類が不明です。');
+  if(process.platform!=='win32')throw Error('この環境では絶対パスを入力してください。');
+  const script=fileURLToPath(new URL('./pick.ps1',import.meta.url));
+  const {stdout}=await exec('powershell.exe',['-NoProfile','-STA','-File',script,kind],{windowsHide:true,env:{...process.env,TELA_PICK_START:typeof start==='string'?start:''}});
+  return stdout.trim();
+}
+export async function reveal(dir){
+  const command={win32:'explorer.exe',linux:'xdg-open',darwin:'open'}[process.platform];
+  if(!command)throw Error('保存先は '+dir+' です。');
+  try{await exec(command,[dir],{windowsHide:true});}catch(e){if(process.platform!=='win32'||e.code!==1)throw e;}
+}
+export function outputFile(j){return j.shot.mode==='still'?'result.png':'result.mp4';}
+export function copyOutput(j,jobDir,folder){
+  const ext=path.extname(outputFile(j));
+  const name=String(j.shot.name||'Tela').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[ .]+$/,'').slice(0,80)||'Tela';
+  const to=path.join(folder,'Tela_'+name+'_'+j.id+ext);
+  fs.copyFileSync(path.join(jobDir,outputFile(j)),to,fs.constants.COPYFILE_EXCL);
+  return to;
+}
+

@@ -1,0 +1,10 @@
+/cache/
+/downloads/
+/engine/
+/media/
+/models/
+/outputs/
+/studio-settings.json
+/tools/
+/X2/
+*.log

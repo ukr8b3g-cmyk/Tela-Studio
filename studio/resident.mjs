@@ -1,0 +1,150 @@
+import {snapshotComponents} from './component-history.mjs';
+import http from 'node:http';
+import net from 'node:net';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {inspectRenderLog} from './render-log.mjs';
+
+// makeArgs has already resolved weights, media and the random seed.
+export function servePlan(args, shot){
+  const options=[], body={prompt:shot.prompt}, refs=[];
+  for(let i=1;i<args.length;i+=2){
+    const key=args[i],value=args[i+1];
+    switch(key){
+      case '--prompt': break;
+      case '--prompt-neg': body.prompt_neg=shot.negative; break;
+      case '-o': body.out=value; break;
+      case '--size': [body.width,body.height]=value.split('x').map(Number); break;
+      case '--cfg': case '--seed': case '--crf': case '--frames': case '--steps':
+        body[key.slice(2)]=Number(value); break;
+      case '--ref': refs.push(value); break;
+      case '--first-frame': case '--last-frame': case '--ref-mask':
+        body[key.slice(2).replaceAll('-','_')]=value; break;
+      case '--audio':
+        if(['none','forced','generate'].includes(value))body.audio=value;
+        else refs.push(value);
+        break;
+      case '--models': case '--checkpoint': case '--lora': case '--text-encoder':
+      case '--video-vae': case '--video-vae-decode': case '--image-vae': case '--audio-vae': case '--dwd-adapter': case '--tokenizer':
+      case '--vram-budget': case '--sampler': case '--spark': case '--quant':
+      case '--ref-tokens': case '--knots': case '--shift':
+        options.push(key,value); break;
+      default: throw Error('常駐方式で未対応の引数 '+key);
+    }
+  }
+  // A request-level step count makes Tela rebuild the schedule from the shift.
+  if(options.includes('--knots'))delete body.steps;
+  if(refs.length)body.refs=refs;
+  return {options,body};
+}
+
+async function privatePort(){
+  const server=net.createServer();
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  const port=server.address().port;
+  await new Promise(resolve=>server.close(resolve));
+  return port;
+}
+
+function request(port,route,body){
+  return new Promise((resolve,reject)=>{
+    const data=body===undefined?null:Buffer.from(JSON.stringify(body));
+    const req=http.request({host:'127.0.0.1',port,path:route,method:data?'POST':'GET',agent:false,
+      headers:data?{'content-type':'application/json','content-length':data.length}:{}},res=>{
+      let raw='';res.setEncoding('utf8');res.on('data',chunk=>raw+=chunk);res.on('error',reject);
+      res.on('end',()=>{try{const result=JSON.parse(raw);if(res.statusCode!==200||!result.ok)throw Error(result.error||'Tela HTTP '+res.statusCode);resolve(result);}catch(e){reject(e);}});
+    });
+    req.on('error',reject);req.end(data);
+  });
+}
+
+export class Resident {
+  constructor(exe,cwd,cache){Object.assign(this,{exe,cwd,cache,worker:null});}
+  status(){
+    const w=this.worker;
+    if(!w)return {state:'stopped'};
+    const state=w.stopping?'stopping':w.freeing?'releasing':!w.health?'starting':w.reloading?'reloading':w.released?'released':'loaded';
+    const options=state==='loaded'?w.args:[];
+    const loras=[];
+    for(let i=3;i<options.length;i+=2){
+      if(options[i]!=='--lora'||options[i+1]==='none')continue;
+      const [,file,strength,method]=/^(.*):([^:]+):([^:]+)$/.exec(options[i+1]);
+      loras.push({file,strength:Number(strength),method});
+    }
+    return {state,pid:w.child.pid,model:options.length?options[options.indexOf('--checkpoint')+1]:null,loras,lastRelease:w.lastRelease};
+  }
+  async release(reason){
+    const w=this.worker;
+    if(!w||w.stopping||!w.health||w.released)return;
+    if(!w.freeing){
+      w.freeing=(async()=>{
+        const before=await request(w.port,'/health');
+        const after=await request(w.port,'/free',{});
+        w.released=true;
+        w.lastRelease={reason,at:Date.now(),freeBeforeMiB:before.vram_free_mb,freeAfterMiB:after.vram_free_mb};
+      })().finally(()=>{w.freeing=null;});
+    }
+    await w.freeing;
+  }
+  stop(){
+    const w=this.worker;
+    if(!w)return Promise.resolve();
+    if(!w.stopping){w.stopping=true;w.child.kill();}
+    return w.closed;
+  }
+  async render(plan,modelRoot,signal,log,onState,exe=this.exe){
+    const key=JSON.stringify([exe,plan.options]);
+    if(this.worker?.freeing)await this.worker.freeing.catch(()=>{});
+    if(this.worker?.stopping||this.worker?.key!==key)await this.stop();
+    signal.throwIfAborted();
+    let w=this.worker;
+    const reused=!!w,begin=performance.now();
+    if(!w){
+      const port=await privatePort();signal.throwIfAborted();
+      const args=['serve','--listen','127.0.0.1:'+port,...plan.options];
+      const componentFiles=await snapshotComponents(exe,args);signal.throwIfAborted();
+      const child=spawn(exe,args,{cwd:this.cwd,windowsHide:true,stdio:['ignore','pipe','pipe'],
+        env:{...process.env,TELA_MODELS:modelRoot,TELA_CACHE:this.cache}});
+      w={child,port,key,args,componentFiles,log,loadLines:[]};this.worker=w;
+      let listening,failed;
+      w.ready=new Promise((res,rej)=>{listening=res;failed=rej;});
+      w.closed=new Promise(resolve=>{child.once('close',(code,signalName)=>{
+        failed(Error(w.lastError||'tela serve が終了しました ('+(signalName||code)+')'));
+        if(this.worker===w)this.worker=null;
+        resolve();
+      });});
+      child.once('error',failed);
+      for(const stream of [child.stdout,child.stderr]){
+        const lines=createInterface({input:stream,crlfDelay:Infinity});
+        lines.on('line',line=>{
+          w.log?.(line);
+          if(!w.health&&/\b(?:weights|LoRAs|gpu)[ \t]+/i.test(line))w.loadLines.push(line);
+          if(/error|fail|tela:/i.test(line))w.lastError=line;
+          if(line.includes('tela serve: listening on 127.0.0.1:'+port))listening();
+        });
+      }
+    }
+    w.log=log;
+    const abort=()=>{w.child.kill();};
+    signal.addEventListener('abort',abort,{once:true});
+    try{
+      onState(reused?'生成中':'常駐エンジンを起動中');
+      await w.ready;
+      if(!reused){w.health=await request(w.port,'/health');if(!w.health.ready)throw Error('常駐エンジンの初期化に失敗しました。');}
+      signal.throwIfAborted();
+      const startupMs=reused?0:Math.round(performance.now()-begin);
+      const reloaded=!!w.released;
+      w.reloading=reloaded;
+      onState(reloaded?'解放したモデルを再読み込みして生成中':'常駐エンジンで生成中');
+      const result=await request(w.port,'/render',plan.body);
+      if(result.out!==plan.body.out)throw Error('Tela の出力先が一致しません。');
+      const loaded=inspectRenderLog(w.loadLines.join('\n'));
+      w.reloading=false;w.released=false;
+      return {componentFiles:w.componentFiles,pid:w.child.pid,reused,reloaded,startupMs,args:w.args,result,model:loaded.model,lora:loaded.lora,gpu:loaded.gpu||w.health.gpu,version:w.health.version};
+    }catch(e){
+      await this.stop();
+      throw e;
+    }finally{w.log=null;signal.removeEventListener('abort',abort);}
+  }
+}
+
