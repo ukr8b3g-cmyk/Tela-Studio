@@ -20,11 +20,11 @@ This is an experimental pre-release. Tela is actively developed, and later engin
 
 | Preset / steps | ComfyUI cold | Tela Studio cold | ComfyUI warm | Tela Studio warm | A/B with audio |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/fl2va-pika6.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/fl2va-pika6-comfy-vs-tela.mp4) |
-| PRISM INT8 + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/prism-dwd15.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/prism-dwd15-comfy-vs-tela.mp4) |
-| FL2VA INT8 + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/piflow-x2.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/piflow-x2-comfy-vs-tela.mp4) |
+| FL2VA INT8 + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/fl2va-pika6.jpg)](https://github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| PRISM INT8 + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/prism-dwd15.jpg)](https://github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| FL2VA INT8 + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/piflow-x2.jpg)](https://github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
-Click a thumbnail for the video with audio. **ComfyUI is on the left and Tela Studio is on the right.** The clips show one warm run each. The table shows three-run means.
+Click a thumbnail to play the video with audio in your browser. **ComfyUI is on the left and Tela Studio is on the right.** The clips show one warm run each. The table shows three-run means.
 
 **Tela Studio ran 1.12–1.26× as fast with a warm worker.** ComfyUI finished cold Pika 6 runs 9.00 s sooner.
 
@@ -171,11 +171,11 @@ Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカ�
 
 | プリセット／ステップ | ComfyUI 初回 | Tela Studio 初回 | ComfyUI 常駐後 | Tela Studio 常駐後 | 音声付き比較 |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/fl2va-pika6.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/fl2va-pika6-comfy-vs-tela.mp4) |
-| PRISM INT8 + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/prism-dwd15.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/prism-dwd15-comfy-vs-tela.mp4) |
-| FL2VA INT8 + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/piflow-x2.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/piflow-x2-comfy-vs-tela.mp4) |
+| FL2VA INT8 + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/fl2va-pika6.jpg)](https://github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| PRISM INT8 + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/prism-dwd15.jpg)](https://github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| FL2VA INT8 + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/piflow-x2.jpg)](https://github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
-サムネイルをクリックすると動画が開きます。**左がComfyUI、右がTela Studio**です。各動画は常駐後の1試行、表は3回の平均です。
+サムネイルをクリックするとブラウザーで動画を再生できます。**左がComfyUI、右がTela Studio**です。各動画は常駐後の1試行、表は3回の平均です。
 
 **常駐後はTela Studioが1.12〜1.26倍の速度**でした。Pika 6の初回はComfyUIが9.00秒短くなりました。
 
