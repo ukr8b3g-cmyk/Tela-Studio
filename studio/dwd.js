@@ -1,6 +1,7 @@
 export const dwdSchedule='piflowDwd15';
 export const dwdSteps=4;
 export const dwdModel='PRISM_DMAD_PDMD_int8.safetensors';
+export const dwdNativeModel='minimax_h3_fl2va_pruned_int8_convrot.safetensors';
 export const dwdAdapter='pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors';
 
 export function dwdGraph(graph){

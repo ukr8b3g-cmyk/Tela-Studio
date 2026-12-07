@@ -1,9 +1,10 @@
 import {durationFrames,minSeconds,maxSeconds} from './duration.js';
 import {text as tr,message,runName,shotCount,itemCount,applyLocale,locale} from './locale.js';
 import {createTimeline} from './timeline.js';
+import {createHistoryComparison} from './video-comparison.js';
 import {editHistory,projectFiles} from './editor.js';
 import {dimensions,sourceVideoFrame,outputCanvas,videoGrid,videoAspectSource,videoGeometry} from './resolution.js';
-import {dwdSchedule,dwdModel,dwdAdapter} from './dwd.js';
+import {dwdSchedule,dwdNativeModel,dwdAdapter} from './dwd.js';
 import {presets,presetValues,applyPreset,flPikaSchedule,refPikaSchedule} from './presets.js';
 import {migrateX2Shot,x2Grid,x2Schedule,x2AttentionFor,x2AttentionLabels} from './x2.js';
 const $=id=>document.getElementById(id);
@@ -19,9 +20,9 @@ const edits=editHistory();let timeline;
 const selectedTake=s=>jobs.find(j=>j.id===s.adopted&&j.state==='done');
 function notice(t,error=false){$('notice').textContent=message(t);$('notice').classList.toggle('error',error);}
 function guarded(fn){return async(...args)=>{try{await fn(...args);}catch(e){notice(e.message,true);const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);if(dialog){let error=dialog.querySelector('.dialogError');if(!error){error=el('p','dialogError');error.setAttribute('role','alert');dialog.prepend(error);}error.textContent=message(e.message);}}};}
-async function api(route,body){
+async function api(route,body,signal){
   const init=body===undefined?{}:{method:'POST',headers:{'X-Tela-Studio':'1'},body:body instanceof File?body:JSON.stringify(body)};
-  const res=await fetch(route,init);const data=await res.json();if(!res.ok)throw Error(data.error||res.statusText);return data;
+  const res=await fetch(route,{...init,signal});const data=await res.json();if(!res.ok)throw Error(data.error||res.statusText);return data;
 }
 function defaults(mode,root){
   const shot={mode,model:'',lora:'',strength:1,steps:mode==='still'?6:25,schedule:'engine'};
@@ -41,6 +42,7 @@ function newShot(n,source=null,mode='fl'){
     for(const key of ['model','lora','strength','method','extraLoras','steps','schedule','x2Attention','attentionPrecision','presetSettings']){
       if(source[key]!==undefined)shot[key]=structuredClone(source[key]);
     }
+    if(shot.schedule===dwdSchedule)shot.spark=source.spark??false;
   }
   return shot;
 }
@@ -274,6 +276,7 @@ function drawEditor(){
   $('audioLabel').hidden=$('durationLabel').hidden=s.mode==='still';fillSizes();fillDuration();drawSlots();drawTimeline();drawAssets();drawHistory();
 }
 const baseName=name=>String(name||'').split(/[\\/]/).pop().replace(/\.safetensors$/i,'');
+const matchesPresetLora=(file,preset)=>Boolean(file&&preset?.lora&&baseName(file)===baseName(preset.lora));
 function modelOptions(select,names,value,empty){
   select.replaceChildren();select.classList.add('weightSelect');
   opt(select,'',empty||tr('モデルを選択'));
@@ -287,7 +290,7 @@ function modelOptions(select,names,value,empty){
 function showModel(){
   const s=active(),external=[x2Schedule,dwdSchedule].includes(s.schedule);
   $('telaModelFields').hidden=external;$('externalModelFields').hidden=!external;
-  const file=external?(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdModel:cfg.x2Weights.model)):s.model;
+  const file=external?(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdNativeModel:cfg.x2Weights.model)):s.model;
   $('modelBrief').textContent=baseName(file)||tr('モデルを選択');
   $('modelBrief').title=file||'';
 }
@@ -410,26 +413,38 @@ async function takeDetails(j){
         line(box,tr('出力解像度'),record.width+' × '+record.height+' · '+record.frames+' f');
       }
     }else{
-    line(box,tr('モデルフォルダー'),s.engineConfig?.modelRoot);line(box,tr('指定モデル'),s.model);for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');for(const [key,label] of Object.entries({...componentLabels(),tokenizer:tr('トークナイザー')})){const choice=s.engineConfig?.components?.[key];if(key==='dwd-adapter')line(box,label,choice||tr('指定なし'));else componentLine(box,label,d.componentHistory?.[key],choice,!!s.engineConfig);}line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));if(j.live)line(box,tr('実ステップ'),j.live.current+' / '+j.live.total);
+    const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule;
+    line(box,tr('モデルフォルダー'),s.engineConfig?.modelRoot);line(box,tr('指定モデル'),dwd||x2?d.model:s.model);
+    if(!dwd&&!x2){for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));}
+    if(x2)line(box,tr('pi-H3アダプター'),d.lora+' × '+(presetValues(s).weights?.adapterStrength??1));
+    for(const [key,label] of Object.entries({...componentLabels(),tokenizer:tr('トークナイザー')})){
+      const choice=s.engineConfig?.components?.[key];
+      if(key!=='dwd-adapter'||dwd||choice)componentLine(box,label,d.componentHistory?.[key],choice,!!s.engineConfig);
+    }
+    if(dwd&&d.componentHistory?.['dwd-adapter']?.status==='decoded')line(box,tr('動画デコード'),'DWD 1.5');
+    if(j.live)line(box,tr('実ステップ'),j.live.current+' / '+j.live.total);
     line(box,tr('ロード確認 · モデル'),d.observed?.model);line(box,tr('ロード確認 · LoRA'),d.observed?.lora||(j.live?tr('実ステップ表示ではCLIの個別ロードログが省略されます。'):tr('記録なし')));
     line(box,tr('デコードVAE'),d.observed?.vae);line(box,tr('GPU・演算精度'),d.observed?.gpu);
     if(d.attention){
       const a=d.attention;
       const reason={size:tr('（生成サイズに応じて自動切替）'),steps:tr('（1ステップのため自動切替）'),fallback:tr('（TelaがDenseに切替）')};
       let used=tr('未確認');
-      if(a.actual==='spark')used='Spark'+(a.sparse?' · '+a.sparse:'')+tr('（初期ステップはDense）');
-      else if(a.actual==='dense')used='Dense'+(a.dense?' · '+a.dense:'')+(reason[a.evidence]??'');
+      if(a.actual==='spark')used='Spark'+(a.sparse?' · '+a.sparse:'')+(a.sparkSteps===undefined?tr('（初期ステップはDense）'):'');
+      else if(a.actual==='dense')used='Dense'+(a.dense?' · '+a.dense:'')+(reason[a.fallbackReason??a.evidence]??'');
       else if(a.evidence==='fallback')used=tr('Denseへの切替あり（Sparkの併用は未確認）');
       line(box,tr('実行時のAttention'),used);
+      if(a.sparkSteps!==undefined)line(box,tr('Attentionの実行ステップ'),'Dense '+a.denseSteps+' / Spark '+a.sparkSteps);
       line(box,tr('指定したAttention'),(a.sparkRequested?tr('Spark自動'):tr('Denseを指定'))+' · '+(a.precision==='fp4'?'FP4':tr('精度は自動')));
     }
     const sampler=d.args?.indexOf('--sampler');
     if(sampler>=0)line(box,tr('サンプラー'),d.args[sampler+1]);
-    if(presets[s.schedule]?.mode||s.schedule==='beta57'){
+    if(dwd||x2||presets[s.schedule]?.mode||s.schedule==='beta57'){
       const p=presetValues(s);line(box,tr('スケジュール'),tr(p.label)+' · Shift '+p.videoShift+'／'+p.audioShift);
+      if(x2)line(box,tr('pi-Flow設定'),'raw t '+p.minRawT+'–'+p.maxRawT+tr(' · 最終ステップ倍率 ')+p.lastStepScale);
     }
     if(d.requestedSize&&(d.requestedSize.width!==s.width||d.requestedSize.height!==s.height))line(box,tr('指定寸法'),d.requestedSize.width+' × '+d.requestedSize.height);
     for(const f of d.referenceFrames??[])line(box,tr('参照画像の内部寸法'),f.width+' × '+f.height);
+    if(x2&&d.geometry)line(box,tr('生成解像度'),d.geometry.width+' × '+d.geometry.height);
     if(d.sourceFrame){
       const {renderWidth,renderHeight}=d.sourceFrame;
       if(s.aspect?.id)line(box,tr('参照した素材寸法'),s.aspect.width+' × '+s.aspect.height);
@@ -453,8 +468,11 @@ async function takeDetails(j){
   }
   $('takeDialog').showModal();
 }
+const historyComparison=createHistoryComparison($('historyDialog'),drawHistory,
+  (pair,signal)=>api('/api/compare-videos',pair,signal),()=>timeline.pause());
 function drawHistory(){
   if(!$('historyDialog').open)return;
+  historyComparison.beforeDraw(jobs);
   const s=active(),items=$('scope').value==='all'?jobs:jobs.filter(j=>belongs(j,s));
   const box=$('jobs');box.replaceChildren();$('jobCount').textContent=itemCount(items.length);
   if(!items.length)box.append(el('p','empty',tr('生成結果はここに自動保存されます。')));
@@ -469,8 +487,9 @@ function drawHistory(){
         controls.append(button(used?tr('使用を解除'):tr('ショットで使用'),()=>{if(used)delete s.adopted;else s.adopted=j.id;persist();drawEditor();previewShot();}));if(used)card.classList.add('used');}
       const a=el('a','',tr('ダウンロード'));a.href='/jobs/'+j.id+'/result';a.download=runName(j)+(j.mode==='still'?'.png':'.mp4');controls.append(a);
     }else if(['running','waiting'].includes(j.state))controls.append(button(tr('中止'),guarded(async()=>{await api('/jobs/'+j.id+'/cancel',{});await refresh();})));
-    controls.append(button(tr('詳細'),guarded(()=>takeDetails(j))));card.append(controls);box.append(card);
+    controls.append(button(tr('詳細'),guarded(()=>takeDetails(j))));card.append(controls);historyComparison.add(j,card);box.append(card);
   }
+  historyComparison.sync();
 }
 function uses(s,id){return [s.first,s.last,s.sound,s.mask,...s.refs].includes(id);}
 function clearAsset(id){
@@ -519,7 +538,7 @@ function applyLibraryPreset(s,id,root=s.engineConfig.modelRoot){
   const variants=cfg.nativeBlackwell===true?[preset.model,preset.int4Model]:[preset.int4Model,...(cfg.nativeBlackwell===null?[preset.model]:[])];
   const candidates=variants.map(name=>groups.diffusion_models.find(file=>baseName(file)===baseName(name))).filter(Boolean);
   s.model=candidates.includes(selected)?selected:candidates[0]||'';
-  const lora=groups.loras.find(file=>baseName(file)===baseName(preset.lora));
+  const lora=groups.loras.find(file=>matchesPresetLora(file,preset));
   if(s.model&&lora){s.lora=lora;return true;}
   Object.assign(s,{lora:'',schedule:'engine',steps:25,presetSettings:{}});
   return false;
@@ -554,7 +573,7 @@ function drawLoras(s){
     strengthField.append(strength);methodField.append(method);
     select.onchange=()=>{
       const previous=lora.file;
-      if(s.lora===previous&&presets[s.schedule]?.lora===previous&&select.value!==previous){
+      if(index===0&&matchesPresetLora(previous,presets[s.schedule])&&select.value!==previous){
         s.schedule='engine';s.presetSettings={};
       }
       lora.file=select.value;writeLoraRows(s,rows);s.autoMode=false;persist();drawEditor();
@@ -565,7 +584,7 @@ function drawLoras(s){
     };
     method.onchange=()=>{lora.method=method.value;writeLoraRows(s,rows);persist();};
     const remove=button(tr('外す'),()=>{
-      if(s.lora===lora.file&&presets[s.schedule]?.lora===lora.file){s.schedule='engine';s.presetSettings={};}
+      if(index===0&&matchesPresetLora(lora.file,presets[s.schedule])){s.schedule='engine';s.presetSettings={};}
       rows.splice(index,1);writeLoraRows(s,rows);s.autoMode=false;persist();drawEditor();$('addLora').focus();
     },tr('LoRAを外す'));
     path.append(select,fileButton(select));fileField.append(path);controls.append(strengthField,methodField,remove);
@@ -631,7 +650,7 @@ function drawWeights(s){
   if(!catalogs.has(root))scanLibrary(root).then(()=>{
     if(active().engineConfig.modelRoot===root){drawWeights(active());drawAdvanced();}
   }).catch(e=>{if(active().engineConfig.modelRoot===root)notice(e.message,true);});
-  modelOptions($('model'),groups.diffusion_models.filter(name=>baseName(name)!==baseName(dwdModel)),s.model);
+  modelOptions($('model'),groups.diffusion_models,s.model);
   drawLoras(s);
   for(const key of Object.keys(componentLabels())){
     const group=key==='text-encoder'?'text_encoders':key==='dwd-adapter'?'adapters':'vae';
@@ -714,7 +733,7 @@ function collectLibrarySettings(p){
 function drawPresetEditor(s){
   const box=$('presetParameters'),choice=$('presetChoice');
   const choices=Object.entries(presets).filter(([id])=>s.mode!=='still'&&
-    (presets[id].mode||s.mode==='fl'&&(id===x2Schedule?cfg.x2Stream:cfg.dwdStream)));
+    (presets[id].mode||s.mode==='fl'&&(id===dwdSchedule||id===x2Schedule&&cfg.x2Stream)));
   const selected=choice.value;
   choice.replaceChildren();opt(choice,'',tr('プリセットを選択'));
   const standard=el('optgroup');standard.label=tr('Tela標準');
@@ -725,7 +744,7 @@ function drawPresetEditor(s){
   if(standard.children.length)choice.insertBefore(standard,choice.children[1]||null);
   choice.value=choices.some(([id])=>id===selected)?selected:choices.some(([id])=>id===s.schedule)?s.schedule:'';
   $('applyPreset').disabled=!choice.value;
-  const p=presetValues(s),co=[x2Schedule,dwdSchedule].includes(s.schedule),dwd=s.schedule===dwdSchedule;
+  const p=presetValues(s),co=s.schedule===x2Schedule,dwd=s.schedule===dwdSchedule;
   box.hidden=!presets[s.schedule];if(box.hidden){drawExternalWeights(s);return;}
   const row=$('presetParametersBody');row.replaceChildren();
   function field(label,key,value,write,options){
@@ -738,18 +757,9 @@ function drawPresetEditor(s){
     wrap.append(input);row.append(wrap);
   }
   const set=(key,value)=>{(s.presetSettings??={})[key]=value;};
-  field(tr('サンプラー'),'sampler',p.sampler,v=>set('sampler',v),[['euler','Euler'],co?['heun','Heun']:['lcm','LCM']]);
+  if(!dwd)field(tr('サンプラー'),'sampler',p.sampler,v=>set('sampler',v),co&&cfg.nativeX2?[['euler','Euler']]:[['euler','Euler'],co?['heun','Heun']:['lcm','LCM']]);
   for(const [key,label] of [['videoShift',tr('映像Shift')],['audioShift',tr('音声Shift')],...(co?[['minRawT',tr('開始 raw t')],['maxRawT',tr('最大 raw t')],['lastStepScale',tr('最終ステップ倍率')]]:[])]){
     field(label,key,p[key],v=>set(key,v));
-  }
-  if(dwd){
-    field(tr('密なAttention'),'denseAttention',p.denseAttention,v=>set('denseAttention',v),
-      [['comfy kitchen attention','Comfy Kitchen INT8'],['pytorch attention','PyTorch']]);
-    field(tr('スパースAttention'),'sparseAttention',p.sparseAttention,v=>{set('sparseAttention',v);drawPresetEditor(s);},
-      [['sol-attn','Sol Attention'],['off',tr('オフ')]]);
-    if(p.sparseAttention==='sol-attn')for(const [key,label] of [['tau',tr('Solしきい値')],['startPercent',tr('適用開始（%）')],['endPercent',tr('適用終了（%）')]]){
-      field(label,key,p[key],v=>set(key,v));
-    }
   }
   drawExternalWeights(s);
 }
@@ -758,14 +768,15 @@ function drawExternalWeights(s){
   row.replaceChildren();
   if(!dwd&&s.schedule!==x2Schedule)return;
   const groups=catalogs.get(s.engineConfig.modelRoot)||emptyCatalog,p=presetValues(s);
-  const current=p.weights??{}, initial=cfg.x2Weights;
+  const current=p.weights??{}, initial=cfg.x2Weights, components=s.engineConfig.components??{};
+  const usesTela=dwd||cfg.nativeX2;
   const choices=[
-    ['model',tr('使用モデル'),groups.diffusion_models,dwd?dwdModel:initial.model],
-    ['adapter',tr('pi-H3アダプター'),[...groups.adapters,...groups.loras],dwd?dwdAdapter:initial.adapter],
-    ['textEncoder',tr('テキストエンコーダー'),groups.text_encoders,initial.textEncoder],
-    ['encodeVae',tr('動画VAE（エンコード）'),groups.vae,initial.encodeVae],
+    ['model',tr('使用モデル'),groups.diffusion_models,dwd?dwdNativeModel:initial.model],
+    ['adapter',tr('pi-H3アダプター'),[...groups.adapters,...groups.loras],dwd?components['dwd-adapter']||dwdAdapter:initial.adapter],
+    ['textEncoder',tr('テキストエンコーダー'),groups.text_encoders,usesTela?components['text-encoder']:initial.textEncoder],
+    ['encodeVae',tr('動画VAE（エンコード）'),groups.vae,usesTela?components['video-vae']:initial.encodeVae],
     ...(!dwd?[['decodeVae',tr('動画VAE（X2デコード）'),groups.vae,initial.decodeVae]]:[]),
-    ['audioVae',tr('音声VAE'),groups.vae,initial.audioVae]
+    ['audioVae',tr('音声VAE'),groups.vae,usesTela?components['audio-vae']:initial.audioVae]
   ];
   const saveWeight=(key,value)=>{
     const weights=(s.presetSettings??={}).weights??={};
@@ -774,11 +785,12 @@ function drawExternalWeights(s){
   };
   for(const [key,label,options,defaultFile] of choices){
     const wrap=el('label','',label),path=el('span','weightFile'),select=el('select');
-    select.id='preset-'+key;modelOptions(select,options,current[key],tr('既定 · ')+baseName(defaultFile));
+    select.id='preset-'+key;modelOptions(select,options,current[key],defaultFile?tr('既定 · ')+baseName(defaultFile):tr('自動（生成時に確定）'));
     if(!current[key])select.title=defaultFile||'';
     select.onchange=()=>{saveWeight(key,select.value);select.title=select.value||defaultFile||'';};
     path.append(select,fileButton(select));wrap.append(path);row.append(wrap);
   }
+  if(dwd)return;
   const strengthLabel=el('label','',tr('アダプター強度')),strength=el('input');
   strength.type='number';strength.step='any';strength.value=current.adapterStrength??1;
   strength.onchange=()=>{if(Number.isFinite(strength.valueAsNumber))saveWeight('adapterStrength',strength.valueAsNumber);};
@@ -794,15 +806,18 @@ function drawAdvanced(){
   if(s.schedule!=='beta57')legacyOption?.remove();
   else legacyOption.textContent=tr('保存済みのスケジュール');
   $('schedule').value=s.schedule??(s.steps===8&&/turbo_8step/i.test(s.lora)?'turbo8':s.steps===6&&/pika_h3_flex/i.test(s.lora)?'pika6':'engine');
-  for(const option of $('schedule').options)if(option.value.startsWith('piflow'))option.disabled=s.mode!=='fl'||(option.value===x2Schedule&&!cfg.x2Stream)||(option.value===dwdSchedule&&!cfg.dwdStream);
+  for(const option of $('schedule').options)if(option.value.startsWith('piflow'))option.disabled=s.mode!=='fl'||(option.value===x2Schedule&&!cfg.x2Stream);
   for(const id of [flPikaSchedule,refPikaSchedule])$('schedule').querySelector('[value="'+id+'"]').disabled=s.mode!==presets[id].mode;
   const x2=s.schedule===x2Schedule;
-  const dwd=s.schedule===dwdSchedule;
-  $('x2AttentionField').hidden=!x2;$('telaSparkField').hidden=$('nativeAttentionField').hidden=x2||dwd;
+  const usesComfy=x2&&!cfg.nativeX2;
+  $('x2AttentionField').hidden=!x2;$('telaSparkField').hidden=x2;$('nativeAttentionField').hidden=usesComfy;
   $('nativeAttention').value=s.attentionPrecision||'auto';
   $('steps').readOnly=false;
-  $('cfgScale').closest('label').hidden=x2||dwd;
-  $('negative').closest('label').hidden=x2||dwd;
+  $('cfgScale').closest('label').hidden=usesComfy;
+  $('negative').closest('label').hidden=usesComfy;
+  $('budget').closest('label').hidden=usesComfy;
+  $('crfLabel').textContent=tr(usesComfy?'余白除去時のCRF':'動画品質（CRF）');
+  $('crf').title=tr(usesComfy?'Studioが余白を除去してMP4を再エンコードする場合に適用します。':'数値が小さいほど、MP4の圧縮劣化が少なくファイルが大きくなります。');
   drawPresetEditor(s);
   $('x2Attention').value=x2AttentionFor(s);
   $('soundField').hidden=s.mode==='still'||s.audio!=='external';$('refControls').hidden=s.mode!=='ref';
@@ -902,7 +917,7 @@ function wireEditor(){
         if(s.schedule!==previousSchedule&&presets[s.schedule])s.presetSettings={};
         const steps=presets[s.schedule]?.steps??{turbo8:8,pika6:6,piflow2:2,piflow4:4}[s.schedule];
         if(presets[s.schedule]?.mode)s.cfg=1;
-        if(s.schedule===dwdSchedule&&s.audio!=='none'){$('audio').value=s.audio='generate';}
+        if(s.schedule===dwdSchedule&&s.schedule!==previousSchedule){$('spark').checked=s.spark=false;$('cfgScale').value=s.cfg=1;}
         if(steps){s.steps=steps;$('steps').value=steps;}
         fillSizes();aspectChoices();showModel();
       }
@@ -1077,7 +1092,7 @@ function wire(){
       if(k==='model'){
         const preset=presets[s.schedule];
         if(previousModel!==s.model&&preset?.mode&&![preset.model,preset.int4Model].some(file=>baseName(file)===baseName(s.model))){
-          if([preset.model,preset.int4Model].some(file=>baseName(file)===baseName(previousModel))&&preset.lora===s.lora)writeLoraRows(s,s.extraLoras||[]);
+          if([preset.model,preset.int4Model].some(file=>baseName(file)===baseName(previousModel))&&matchesPresetLora(s.lora,preset))writeLoraRows(s,s.extraLoras||[]);
           s.schedule='engine';s.presetSettings={};
         }
         s.autoMode=false;drawEditor();

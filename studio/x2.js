@@ -2,6 +2,14 @@ export const x2Schedule='piflowX2';
 export const x2Steps=2;
 export const x2Grid=64;
 export const x2WorkingSize=shot=>[shot.width/2,shot.height/2];
+export function x2Knots(steps,{videoShift,minRawT,maxRawT,lastStepScale}){
+  const last=minRawT+(maxRawT-minRawT)*lastStepScale/(steps-1+lastStepScale);
+  const sigmas=Array.from({length:steps},(_,index)=>{
+    const raw=steps===1?maxRawT:maxRawT+(last-maxRawT)*index/(steps-1);
+    return videoShift*raw/(1+(videoShift-1)*raw);
+  });
+  return [...sigmas,0].join(',');
+}
 const legacy=new Set(['piflowX4','piflowX4Four','piflowX4Four15']);
 
 const needsMigration=choice=>legacy.has(choice?.schedule)||(choice?.schedule===x2Schedule&&choice.steps!==x2Steps&&!choice.presetSettings);

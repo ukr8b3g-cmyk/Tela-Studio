@@ -10,9 +10,7 @@ export const presets={
   [refPikaSchedule]:{label:'Ref2VA · Pika 6ステップ',mode:'ref',steps:6,sampler:'euler',videoShift:12,audioShift:3,
     model:'minimax-h3-ref2va-nvfp4.safetensors',int4Model:'minimax-h3-ref2va-int4.safetensors',lora:'pika_h3_flex_ref2va_v1_bf16.safetensors'},
   [x2Schedule]:{label:'piFlow X2-Stream',steps:x2Steps,sampler:'euler',videoShift:12,audioShift:3,minRawT:0,maxRawT:.93,lastStepScale:.6},
-  [dwdSchedule]:{label:'pi-H3 DWD',steps:dwdSteps,sampler:'euler',videoShift:12,audioShift:3,
-    minRawT:0,maxRawT:1,lastStepScale:.5,denseAttention:'comfy kitchen attention',sparseAttention:'sol-attn',
-    tau:1.3,startPercent:10,endPercent:100}
+  [dwdSchedule]:{label:'pi-H3 DWD 1.5',steps:dwdSteps,sampler:'piflow',videoShift:12,audioShift:3}
 };
 
 export function presetValues(shot){
@@ -27,6 +25,7 @@ export function applyPreset(shot,id){
   else {
     if(!['generate','none'].includes(shot.audio))shot.audio='generate';
     if(id===x2Schedule)shot.x2Attention='spark';
+    if(id===dwdSchedule)shot.spark=false;
   }
 }
 

@@ -40,10 +40,19 @@ export function nativeAttentionResult(shot,log,gpu,plan,version){
   const window=/\bcontext_window\s+mode=\w+ total_t=\d+ \(\d+f\) W=(\d+) \(\d+f\).*?\bwindows=(\d+)/.exec(log);
   const rows=window?plan.spatialRows*Number(window[1]):plan.targetRows;
   const fallback=/spark_fallback=dense\b/.test(log);
+  const execution=[...log.matchAll(/^\s*attention[ \t]+execution_step=(\d+)\/(\d+) method=(dense|spark)\b/gm)];
+  const executed=new Map(execution.filter(m=>Number(m[2])===shot.steps&&Number(m[1])>=1&&Number(m[1])<=shot.steps)
+    .map(m=>[Number(m[1]),m[3]]));
+  const knownSteps=(!window||Number(window[2])===1)&&executed.size===shot.steps;
+  const sparkSteps=knownSteps?[...executed.values()].filter(method=>method==='spark').length:null;
+  const observedSpark=execution.some(m=>m[3]==='spark');
+  const fallbackReason=sparkSteps===0&&plan.sparkRequested?(plan.sparkEnabled?'fallback':plan.reason):undefined;
   // A successful v0.4.33 run above the threshold uses Spark after its initial Dense steps
   // unless the runtime logs a sparse-row fallback. Windowed fallback may cover only some windows.
   let actual='unknown',evidence='not-reported';
-  if(!plan.sparkEnabled){
+  if(observedSpark||knownSteps){
+    actual=observedSpark?'spark':'dense';evidence='runtime';
+  }else if(!plan.sparkEnabled){
     actual='dense';evidence=plan.reason;
   }else if(fallback){
     actual=window&&Number(window[2])>1?'unknown':'dense';evidence='fallback';
@@ -51,7 +60,8 @@ export function nativeAttentionResult(shot,log,gpu,plan,version){
     actual='spark';evidence='layout';
   }
   return {sparkRequested:plan.sparkRequested,sparkEnabled:plan.sparkEnabled,precision:shot.attentionPrecision??'auto',
-    actual,dense:precision(profile?.[1]),sparse:precision(profile?.[2]),evidence,profile:profile?.[0]??null};
+    actual,dense:precision(profile?.[1]),sparse:precision(profile?.[2]),evidence,profile:profile?.[0]??null,
+    ...(knownSteps?{denseSteps:shot.steps-sparkSteps,sparkSteps,fallbackReason}:{})};
 }
 
 // The released CLI emits its live callback counters in terminal HUD rows.
@@ -70,7 +80,7 @@ export function captureHud(stream,write,update){
     }
     const loading=/\bloading\s+.*?\b(\d+)\/(\d+)\s+blocks/i.exec(line);
     if(loading){const file=plain.split('·').at(-1).trim();if(loading[1]===loading[2]&&/\.safetensors$/i.test(file))write('loaded_checkpoint '+file);return;}
-    if(/\bgpu[ \t]+.*\(sm_|spark_fallback=dense|\bcontext_window\b|\bsfumato\s*-\s*tela v|\battention[ \t]+(?:Spark fidelity|dense)\b/.test(line)){write(line);return;}
+    if(/\bgpu[ \t]+.*\(sm_|spark_fallback=dense|\bcontext_window\b|\bsfumato\s*-\s*tela v|\battention[ \t]+(?:Spark fidelity|dense|execution_step=)/.test(line)){write(line);return;}
     if(/^model (?:text_encoder|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=/.test(line)){write(line);return;}
     if(/\bdecode (?:image_vae|video_vae|dwd_head):|\bcache prompt=(?:hit|miss)\b|\btext_encoder prefix=/.test(line)){write(line);return;}
     if(/^(compute|vram|loading|calibrat|sfumato|rendering|encode\s|decode\s|✓)/i.test(line))return;

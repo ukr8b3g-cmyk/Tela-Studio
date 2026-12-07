@@ -36,7 +36,6 @@ const labels={
   seed:['同じ条件を再現するための整数です。−1で生成ごとにランダムになります。','Use an integer for reproducibility. Use −1 to randomize each generation.'],
   budget:['Telaが使用するVRAMの上限を指定します。','Set the VRAM budget for Tela.'],
   audio:['音声を新規生成するか、素材の音声を使うかを選びます。','Choose generated audio or audio from your media.'],
-  crf:['数値が小さいほど、MP4の圧縮劣化が少なくファイルが大きくなります。','Lower values use less MP4 compression and produce larger files.'],
   schedule:['デノイズを進めるスケジュールを選びます。','Choose the denoising schedule.'],
   nativeAttention:['自動ではTelaがGPUに合わせて精度を選びます。','Auto lets Tela select the precision for your GPU.'],
   backend:['モデルを生成ごとに起動するか、メモリに保持するかを選びます。','Choose whether to start Tela per shot or keep models loaded.'],

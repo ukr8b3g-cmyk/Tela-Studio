@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {dwdSchedule} from './dwd.js';
+import {x2Schedule} from './x2.js';
 
 const exec=promisify(execFile);
 const reportedVersion=/\bsfumato tela (\d+\.\d+\.\d+)\b/;
@@ -32,6 +34,7 @@ export function resolveComponents(version,exe,args){
   record('video-vae','vae',['minimax_h3_video_vae_fp16.safetensors',...(fallback?[fallback]:[])]);
   record('image-vae','vae',['ostris_h3_image_vae_fp16.safetensors','minimax_h3_image_vae_fp16.safetensors']);
   record('audio-vae','vae',[defaults411['audio-vae']]);
+  if(flags.has('--dwd-adapter'))record('dwd-adapter','adapters',[]);
   const dirs=flags.has('--tokenizer')?[flags.get('--tokenizer')]:version!=='0.4.11'?[]:
     [...['.','..','../..','../../..'].map(up=>path.resolve(path.dirname(exe),up,'assets/qwen2-tokenizer')),path.join(root,'text_encoders/qwen2-tokenizer')];
   for(const dir of dirs){
@@ -69,7 +72,15 @@ export function snapshotLoggedComponents(existing,log){
 
 export function componentHistory(job,log){
   const result={};
-  const selected=job.shot.engineConfig?.components||{};
+  const selected={...job.shot.engineConfig?.components};
+  if([dwdSchedule,x2Schedule].includes(job.shot.schedule)){
+    const weights=job.shot.presetSettings?.weights??{};
+    const fields=[['textEncoder','text-encoder'],['encodeVae','video-vae'],['audioVae','audio-vae']];
+    fields.push(job.shot.schedule===dwdSchedule?['adapter','dwd-adapter']:['decodeVae','video-vae-decode']);
+    for(const [field,key] of fields){
+      if(weights[field])selected[key]=weights[field];
+    }
+  }
   const snapshot={...job.resident?.componentFiles,...job.componentFiles},logged=loggedComponents(log);
   const args=job.args||[],flags=new Map();
   for(let i=1;i+1<args.length;i+=2)flags.set(args[i],args[i+1]);
@@ -93,6 +104,8 @@ export function componentHistory(job,log){
     if(key===decoder){
       const logged=decoded[2].trim();
       if(!file||path.basename(file)!==path.basename(logged)){file=logged;target='';}
+      status='decoded';
+    }else if(dwd&&key==='dwd-adapter'){
       status='decoded';
     }else if(complete&&((decoder||dwd)&&['image-vae','video-vae-decode'].includes(key)||
         key==='audio-vae'&&(job.shot.audio==='none'||job.shot.mode==='still')||key==='dwd-adapter'&&!dwd&&!file)){

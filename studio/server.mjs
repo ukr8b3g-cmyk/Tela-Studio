@@ -1,9 +1,10 @@
 import {durationFrames,maxVideoFrames} from './duration.js';
+import {compareVideos} from './server-video-comparison.mjs';
 import {snapshotComponents,snapshotLoggedComponents,componentHistory} from './component-history.mjs';
 import {ComfyStream,comfyWeights} from './comfy-stream.mjs';
-import {dwdSchedule,dwdModel,dwdAdapter} from './dwd.js';
+import {dwdSchedule,dwdModel,dwdNativeModel,dwdAdapter} from './dwd.js';
 import {presets,presetValues,beta57Knots,flPikaSchedule,refPikaSchedule,flPikaKnots} from './presets.js';
-import {migrateX2Shot,x2Grid,x2Schedule,x2AttentionFor,x2AttentionResult} from './x2.js';
+import {migrateX2Shot,x2Grid,x2Schedule,x2AttentionFor,x2AttentionResult,x2WorkingSize,x2Knots} from './x2.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +27,8 @@ const cache = path.join(root, 'cache');
 const executable=process.platform==='win32'?'tela.exe':'tela';
 const exe=process.env.TELA_BIN||path.join(root,'engine','bin',executable);
 const nvfp4Exe=process.env.TELA_NVFP4_BIN||path.join(root,'engine','nvfp4','bin',executable);
+const x2Exe=process.env.TELA_X2_BIN||path.join(root,'engine','x2','bin',executable);
+const nativeX2=!!fs.statSync(x2Exe,{throwIfNoEntry:false})?.isFile();
 const nvfp4TextEncoder='qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors';
 const exampleDir=path.join(root,'examples');
 const exampleImage=path.join(exampleDir,'first-shot.webp');
@@ -133,7 +136,12 @@ function scheduleRelease(){
   releaseTimer.unref();
 }
 const evidence=new Map();
-const isComfy=s=>[x2Schedule,dwdSchedule].includes(s.schedule);
+const isComfy=s=>s.schedule===x2Schedule&&!nativeX2;
+function attentionFor(shot){
+  if(shot.schedule!==x2Schedule)return nativeAttentionPlan(shot);
+  const [width,height]=x2WorkingSize(shot);
+  return nativeAttentionPlan({...shot,width,height,spark:x2AttentionFor(shot)==='spark'});
+}
 function comfyModelConfig(s){
   const dwd=s.schedule===dwdSchedule, custom=presetValues(s).weights??{};
   const library=s.engineConfig?.modelRoot||models, worker=path.join(comfy.root,'models');
@@ -163,11 +171,10 @@ function comfyModelConfig(s){
     customWeights:{...weights,files:Object.fromEntries(Object.entries(targets).map(([k,{file}])=>[k,fs.realpathSync(file)]))}};
 }
 function validatePreset(s){
-  const p=presetValues(s),external=isComfy(s);
+  const p=presetValues(s),x2=s.schedule===x2Schedule;
   const number=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
-  if(!(external?['euler','heun']:['euler','lcm']).includes(p.sampler)||![p.videoShift,p.audioShift].every(v=>number(v,.01,100)))fail('サンプラーとShiftの値を確認してください。');
-  if(external&&(!number(p.minRawT,0,1)||!number(p.maxRawT,0,1)||p.minRawT>=p.maxRawT||!number(p.lastStepScale,.01,10)||!number(p.weights?.adapterStrength??1,-100,100)))fail('pi-Flowとアダプター強度を確認してください。');
-  if(s.schedule===dwdSchedule&&(!['comfy kitchen attention','pytorch attention'].includes(p.denseAttention)||!['sol-attn','off'].includes(p.sparseAttention)||!number(p.tau,0,4)||!number(p.startPercent,0,100)||!number(p.endPercent,p.startPercent,100)))fail('DWDのAttention設定を確認してください。');
+  if((s.schedule!==dwdSchedule&&!(x2?['euler','heun']:['euler','lcm']).includes(p.sampler))||![p.videoShift,p.audioShift].every(v=>number(v,.01,100)))fail('サンプラーとShiftの値を確認してください。');
+  if(x2&&(!number(p.minRawT,0,1)||!number(p.maxRawT,0,1)||p.minRawT>=p.maxRawT||!number(p.lastStepScale,.01,10)||!number(p.weights?.adapterStrength??1,-100,100)))fail('pi-Flowとアダプター強度を確認してください。');
   return p;
 }
 function configuration(){
@@ -177,7 +184,7 @@ function configuration(){
     for(const name of names)sizes[name]=fs.statSync(path.resolve(preferences.modelRoot||models,group,name)).size;
   }
   const example=assets.has(exampleAsset.id)&&fs.existsSync(examplePrompt)?{first:exampleAsset.id,prompt:fs.readFileSync(examplePrompt,'utf8').trim()}:undefined;
-  return {systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,x2Stream:comfy.configured,x2Weights:comfyWeights,dwdStream:comfy.configured,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
+  return {systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,nativeX2,x2Stream:nativeX2||comfy.configured,x2Weights:comfyWeights,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
 }
 function savePreferences(value){
   // Keep legacy library settings only for projects saved before each shot stored its library.
@@ -212,33 +219,45 @@ function integer(value,min,max,label) {
   if (!Number.isSafeInteger(value)||value<min||value>max) fail(label+'の値を確認してください。');
   return value;
 }
-function isNvfp4TextEncoder(file){
+function safetensorsHeader(file){
   const fd=fs.openSync(file,'r');
   try{
-    // Comfy AWQ stores two FP4 values per byte, with an FP8 block scale and an FP32 global scale.
     const size=Buffer.alloc(8);
-    if(fs.readSync(fd,size,0,8,0)!==8)return false;
+    if(fs.readSync(fd,size,0,8,0)!==8)return null;
     const length=Number(size.readBigUInt64LE());
-    if(length<2||length>16*1024*1024)return false;
+    if(length<2||length>16*1024*1024)return null;
     const bytes=Buffer.alloc(length);
-    if(fs.readSync(fd,bytes,0,length,8)!==length)return false;
-    let header;
-    try{header=JSON.parse(bytes.toString('utf8'));}catch{return false;}
-    const q='model.layers.0.self_attn.q_proj';
-    return header?.[q+'.weight']?.dtype==='U8'&&header?.[q+'.weight_scale']?.dtype==='F8_E4M3'&&
-      header?.[q+'.weight_scale_2']?.dtype==='F32'&&Array.isArray(header?.['model.embed_tokens.weight']?.shape);
+    if(fs.readSync(fd,bytes,0,length,8)!==length)return null;
+    try{return JSON.parse(bytes.toString('utf8'));}catch{return null;}
   }finally{fs.closeSync(fd);}
+}
+function isNvfp4TextEncoder(file){
+  // Comfy AWQ stores two FP4 values per byte, with an FP8 block scale and an FP32 global scale.
+  const header=safetensorsHeader(file),q='model.layers.0.self_attn.q_proj';
+  return header?.[q+'.weight']?.dtype==='U8'&&header?.[q+'.weight_scale']?.dtype==='F8_E4M3'&&
+    header?.[q+'.weight_scale_2']?.dtype==='F32'&&Array.isArray(header?.['model.embed_tokens.weight']?.shape);
+}
+function adapterWeight(library,name){
+  const group=fs.statSync(path.resolve(library,'adapters',name),{throwIfNoEntry:false})?.isFile()?'adapters':'loras';
+  return weight(library,group,name);
 }
 function runtimeFor(args){
   return args.includes('text=nvfp4a8')&&fs.statSync(nvfp4Exe,{throwIfNoEntry:false})?.isFile()?nvfp4Exe:exe;
 }
-function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
+function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
   if (!['fl','ref','still'].includes(s.mode)) fail('生成モードを選んでください。');
   const library=s.engineConfig?.modelRoot||preferences.modelRoot||models;
-  if(!s.model)fail('使用モデルを選んでください。');
-  const checkpoint=weight(library,'diffusion_models',s.model);
+  const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule;
+  if((dwd||x2)&&s.mode!=='fl')fail('このスケジュールは動画用です。');
+  const preset=dwd||x2?validatePreset(s):null;
+  const selected=preset?.weights??{};
+  const model=x2?selected.model||comfyWeights.model:dwd?selected.model||dwdNativeModel:s.model;
+  if(!model)fail('使用モデルを選んでください。');
+  const checkpoint=weight(library,'diffusion_models',model);
   if (typeof s.prompt!=='string'||!s.prompt.trim()) fail('プロンプトを入力してください。');
-  for (const n of [s.width,s.height]) if(integer(n,32,16384,'解像度')%32) fail('幅と高さは32の倍数で指定してください。');
+  const [width,height]=x2?x2WorkingSize(s):[s.width,s.height];
+  if(x2&&preset.sampler!=='euler')fail('TelaのX2ではEulerサンプラーを選んでください。');
+  for (const n of [width,height]) if(integer(n,32,16384,'解像度')%32) fail('幅と高さは32の倍数で指定してください。');
   integer(s.seed,-1,2147483647,'シード'); integer(s.steps,1,2147483647,'ステップ数');
   if(s.mode!=='still') {integer(s.frames,5,maxVideoFrames,'フレーム数'); if((s.frames-5)%17) fail('フレーム数は5、22、39…から選んでください。');}
   if(!['auto','6gb','8gb','12gb','16gb','24gb'].includes(s.budget)) fail('VRAM設定を確認してください。');
@@ -251,10 +270,11 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   if(s.mode!=='still'&&s.audio==='forced'&&!videos.length) fail('ガイド音声を使うにはガイド動画が必要です。');
   let audio=s.mode==='still'?'none':s.audio;
   if(audio==='external'){const a=lookup(s.sound);if(a.kind!=='audio')fail('外部音声ファイルを選んでください。');audio=mediaPath(a);}
-  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler','euler','--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',s.width+'x'+s.height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',s.budget,'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
+  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',dwd||x2?'piflow':'euler','--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',s.budget,'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
   if(s.attentionPrecision==='fp4')args.push('--quant','attn=fp4');
   if(!Number.isFinite(s.cfg??1))fail('CFGを確認してください。');
-  for(const l of [{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])].filter(l=>l.file)){
+  if(x2)args.push('--lora',adapterWeight(library,selected.adapter||comfyWeights.adapter)+':'+(selected.adapterStrength??1)+':fold','--knots',x2Knots(s.steps,preset));
+  for(const l of (dwd||x2?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file)){
     const strength=l.strength??1,method=l.method||'branch';
     if(!Number.isFinite(strength)||!['branch','fold','ref'].includes(method))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',weight(library,'loras',l.file)+':'+strength+':'+method);
@@ -285,7 +305,8 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(s.mask){const a=lookup(s.mask);if(a.kind==='audio')fail('画像か動画のマスクを選んでください。');args.push('--ref-mask',mediaPath(a));}
   }else if(s.mode==='ref'&&s.mask)fail('参照マスクにはCodecまたはPCRGを選んでください。');
   if(s.mode==='fl'){
-    if(schedule!==flPikaSchedule&&schedule!=='beta57')args.push('--shift','6/3');
+    if(dwd||x2)args.push('--shift',preset.videoShift+'/'+preset.audioShift);
+    else if(schedule!==flPikaSchedule&&schedule!=='beta57')args.push('--shift','6/3');
     for(const [key,flag] of [['first','--first-frame'],['last','--last-frame']]) if(s[key]) {
       const a=lookup(s[key]); if(a.kind!=='image') fail('開始・終了には画像を選んでください。');
       args.push(flag,prepared[key]||mediaPath(a));
@@ -296,8 +317,23 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     args.push('--ref',prepared.refs?.get(a.id)??(mediaPath(a)+(a.kind==='image'&&mp?':'+mp+'mp':'')));
   }
   const components={...(s.engineConfig?.components??preferences.components)};
+  if(dwd||x2){
+    for(const [field,role] of [['textEncoder','text-encoder'],['encodeVae','video-vae'],['audioVae','audio-vae']]){
+      if(selected[field])components[role]=selected[field];
+    }
+    if(dwd)args.push('--dwd-adapter',adapterWeight(library,selected.adapter||components['dwd-adapter']||dwdAdapter));
+    delete components['dwd-adapter'];
+    delete components['video-vae-decode'];
+    delete components['image-vae'];
+    if(x2){
+      const decoder=weight(library,'vae',selected.decodeVae||comfyWeights.decodeVae.replaceAll('\\','/'));
+      const projection=safetensorsHeader(decoder)?.['decoder.proj_out.weight']?.shape;
+      if(projection?.length!==2||projection[0]!==12288||projection[1]!==2048)fail('X2 Detail用の動画VAEを選んでください。');
+      components['video-vae-decode']=decoder;
+    }
+  }
   const encoders=path.join(library,'text_encoders');
-  if(nativeBlackwell!==false&&!components['text-encoder']&&fs.statSync(nvfp4Exe,{throwIfNoEntry:false})?.isFile()&&
+  if(nativeBlackwell!==false&&!components['text-encoder']&&(x2||fs.statSync(nvfp4Exe,{throwIfNoEntry:false})?.isFile())&&
       fs.statSync(path.join(encoders,nvfp4TextEncoder),{throwIfNoEntry:false})?.isFile()){
     components['text-encoder']=nvfp4TextEncoder;
   }
@@ -308,7 +344,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   }
   if(components.tokenizer)args.push('--tokenizer',directory(components.tokenizer));
   if(s.mode==='still'){if(!components['image-vae'])args.push('--image-vae','auto');}
-  else if(!components['video-vae-decode']&&!components['video-vae'])args.push('--quant','vae-video-dec=int8');
+  else if(!dwd&&!components['video-vae-decode']&&!components['video-vae'])args.push('--quant','vae-video-dec=int8');
   if(s.mode!=='still'){integer(s.crf??16,0,51,'CRF');args.push('--crf',String(s.crf??16));}
   return [...args,'--prompt','@'+path.join(dir,'prompt.txt'),'-o',path.join(dir,s.mode==='still'?'result.png':'result.mp4')];
 }
@@ -487,13 +523,13 @@ async function run(){
         if(padded)current={id:j.id,cancel:()=>raster.abort()};
         const prepared=padded?await paddedInputs(j.shot,sourceFrame,dir,raster.signal,temporary):undefined;
         const s=renderShot(j.shot,sourceFrame);
-        if(!external&&!joining)attentionPlan=nativeAttentionPlan(s);
+        if(!external&&!joining)attentionPlan=attentionFor(s);
         const args=external?[]:joining?await joinArgs(j):makeArgs({...s,seed:j.seedUsed??s.seed},dir,prepared,attentionPlan);
         if(padded&&!external)args[args.length-1]=renderFile;
         const serving=!joining&&j.backend==='serve';
         const hud=!external&&!joining&&!serving&&j.progress==='steps';
         if(hud)args.splice(1,0,'--preview','on');
-        const runtime=runtimeFor(args);
+        const runtime=!external&&s.schedule===x2Schedule?x2Exe:runtimeFor(args);
         if(!joining&&!external)j.runtime=runtime;
         if(prepared?.refs.size)j.referenceFrames=[...prepared.refs.keys()].map(id=>({id,width:sourceFrame.renderWidth,height:sourceFrame.renderHeight}));
         j.args=args;jobSave(j);
@@ -553,6 +589,8 @@ async function run(){
               await exec('ffmpeg',['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
             }else await finishSourceVideo(renderFile,resultFile,sourceFrame,j.shot,raster.signal);
             if(j.state==='cancelled')continue;
+          }else if(!external&&s.schedule===x2Schedule){
+            await finishSourceVideo(renderFile,resultFile,{width:s.width,height:s.height},j.shot,raster.signal);
           }
           j.state='done';
           if(j.exportDir){try{j.exported=copyOutput(j,dir,j.exportDir);}catch(e){j.exportError=e.message;}}
@@ -617,7 +655,11 @@ function summary(j){
     else{if(!evidence.has(j.id))evidence.set(j.id,inspectRenderLog(logSample(j.id)));observed=evidence.get(j.id);}
   }
   const s=j.shot;
-  return {id:j.id,backend:j.backend||'cli',backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,created:j.created,started:j.started,ended:j.ended,error:j.error,model:j.backend==='comfy'?(j.comfy?.weights.model??(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdModel:comfyWeights.model))):s.model,lora:j.backend==='comfy'?(j.comfy?.weights.adapter??(presetValues(s).weights?.adapter??(s.schedule===dwdSchedule?dwdAdapter:comfyWeights.adapter))):s.lora,extraLoras:s.extraLoras,strength:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
+  const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,oldComfy=j.backend==='comfy';
+  const weights=dwd||x2?presetValues(s).weights??{}:{};
+  const model=oldComfy?j.comfy?.weights.model??weights.model??(dwd?dwdModel:comfyWeights.model):dwd?weights.model||dwdNativeModel:x2?weights.model||comfyWeights.model:s.model;
+  const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd?dwdAdapter:comfyWeights.adapter):dwd?weights.adapter||s.engineConfig?.components?.['dwd-adapter']||dwdAdapter:x2?weights.adapter||comfyWeights.adapter:s.lora;
+  return {id:j.id,backend:j.backend||'cli',backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
 }
 const server=http.createServer(async(req,res)=>{
   const reply=obj=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(obj));};
@@ -645,6 +687,7 @@ const server=http.createServer(async(req,res)=>{
     if(!post&&p==='/api/jobs')return reply([...jobs.values()].reverse().sort((a,b)=>b.created-a.created).map(summary));
     if(post&&p==='/api/sequence')return reply(sequence(await jsonBody(req)));
     if(post&&p==='/api/jobs')return reply(await enqueue(await jsonBody(req)));
+    if(post&&p==='/api/compare-videos')return reply(await compareVideos(root,outputs,jobs,await jsonBody(req)));
     if(post&&p==='/api/media'){
       const name=path.basename(u.searchParams.get('name')||''), ext=path.extname(name).toLowerCase();
       if(!mime[ext])fail('対応する画像・動画・音声ファイルを選んでください。');
@@ -677,7 +720,7 @@ const server=http.createServer(async(req,res)=>{
       if(post&&action==='cancel'&&['running','waiting'].includes(j.state)){j.state='cancelled';if(current?.id===id)current.cancel();jobSave(j);return reply({ok:true});}
     }
     const files={'/':['index.html','text/html; charset=utf-8'],'/ui.js':['ui.js','text/javascript; charset=utf-8'],'/studio.css':['studio.css','text/css'],'/ez.css':['ez.css','text/css']};
-    for(const f of ['timeline.js','editor.js','resolution.js','x2.js','dwd.js','presets.js','duration.js','locale.js','en.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
+    for(const f of ['timeline.js','editor.js','resolution.js','x2.js','dwd.js','presets.js','duration.js','locale.js','en.js','video-comparison.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
     if(!post&&Object.hasOwn(files,p)){const [f,t]=files[p];return serveFile(req,res,path.join(studio,f),t);}
     fail('見つかりません。',404);
   }catch(e){if(!res.headersSent){res.statusCode=e.status||500;reply({error:e.message});}else res.destroy();}

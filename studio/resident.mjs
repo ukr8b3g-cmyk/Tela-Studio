@@ -71,6 +71,8 @@ export class Resident {
       const [,file,strength,method]=/^(.*):([^:]+):([^:]+)$/.exec(options[i+1]);
       loras.push({file,strength:Number(strength),method});
     }
+    const adapter=options.indexOf('--dwd-adapter');
+    if(adapter>=0)loras.push({file:options[adapter+1],strength:1,method:'DWD'});
     return {state,pid:w.child.pid,model:options.length?options[options.indexOf('--checkpoint')+1]:null,loras,lastRelease:w.lastRelease};
   }
   async release(reason){
