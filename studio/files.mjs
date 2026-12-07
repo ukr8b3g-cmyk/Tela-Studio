@@ -7,13 +7,19 @@ import {fileURLToPath} from 'node:url';
 const exec=promisify(execFile);
 export const roles={'text-encoder':'text_encoders','video-vae':'vae','video-vae-decode':'vae','image-vae':'vae','audio-vae':'vae','dwd-adapter':'adapters'};
 const supported=name=>/\.safetensors$/i.test(name);
-export function scan(root,group){
+export function scan(root,group,sizes){
   const base=path.join(root,group),files=[];
   function visit(dir){
     for(const e of fs.readdirSync(dir,{withFileTypes:true})){
       const file=path.join(dir,e.name);
       if(e.isDirectory())visit(file);
-      else if(supported(e.name)&&fs.statSync(file,{throwIfNoEntry:false})?.isFile())files.push(path.relative(base,file));
+      else if(supported(e.name)){
+        const stat=fs.statSync(file,{throwIfNoEntry:false});
+        if(!stat?.isFile())continue;
+        const name=path.relative(base,file);
+        files.push(name);
+        if(sizes)sizes[name]=stat.size;
+      }
     }
   }
   if(fs.statSync(base,{throwIfNoEntry:false})?.isDirectory())visit(base);

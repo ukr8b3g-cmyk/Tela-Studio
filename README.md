@@ -2,7 +2,7 @@
 
 # Tela Studio · Experimental
 
-**v0.1.0-beta.2**
+**v0.1.0-beta.3**
 
 <img src="docs/screenshots/studio-overview.jpg" width="520" alt="Tela Studio showing the start image, editable prompt, and timeline">
 
@@ -10,19 +10,57 @@ Tela Studio is a local Windows interface for generating MiniMax H3 videos with [
 
 This is an experimental pre-release. Tela is actively developed, and later engine builds may change model support and output. Use the engine and text encoder together as described below.
 
+## Long videos · Tela B recommended
+
+In the Start/End Image mode, apply **pi-H3 1.5 · Long Video** and open **Long Video Engine**. **Tela B** is the default. It samples overlapping windows and combines them across chunk joins. **None** renders in one pass. **Continuum V3.9** is the optional ComfyUI route and assembles video and audio using its own seam processing. You can edit the model, duration and output resolution after applying the preset.
+
+**pi-H3 DWD 1.5** also defaults to Tela B when the [windowed DWD build of Tela v0.4.38](docs/tela-dwd-windowed.md) is installed. This build blends overlapping final video features and decodes the combined result with the **SolH3 DWD head**. Select **None** for single-pass DWD. Studio uses single-pass DWD with the stock engine. V3.9 is available with the standard video VAE preset. [V3.9 setup](#continuum-v39-setup)
+
+### December 8 · PRISM DWD 1.5 with Tela B
+
+**Test PC** · RTX 5060 Ti 16 GB (driver 616.92) · Ryzen 9 3900X · 64 GiB RAM · Windows 11 Pro 26H2 (26300.9974).
+
+Both sides use **OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB)**, the same pi-H3 1.5 adapter, Dense INT8, four pi-Flow steps, seed 42 and the same opening image and prompt. The output preserves the source's 55:74 aspect ratio at **660 × 888, 24 fps, 362 frames (15.08 s)**, with generated lo-fi music. Left uses three roughly five-second DWD renders joined in sequence. Right uses Tela B with three 141-frame windows, 22 frames of overlap and one DWD decode.
+
+| Run | Studio to saved MP4 | Peak VRAM | Clip |
+| --- | ---: | ---: | --- |
+| Original A/B · independent renders (left) and Tela B (right) | 302.89 s / **274.34 s** | 15.50 / 15.26 GiB | [![Play independent DWD renders versus Tela B](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-legacy-vs-tela-b.mp4) |
+| Tela B re-run · same preset and inputs | **269.84 s** | **14.56 GiB** | [![Play the Tela B DWD re-run](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-tela-b-recheck.mp4) |
+
+In the original A/B, B carried the falling arm and river motion through the joins. The independent renders repeated the hand-and-leaf motion. The longest interval below −50 dBFS near each join fell from 80 / 90 ms to 0 / 0 ms. A separate Python CUDA process appeared in the first B run. The re-run logged only Tela across 109 CUDA process checks. Each row is a single run and includes model startup. The two B outputs differ at pixel level. [Settings, measurements and seam metrics](docs/benchmarks/long-video/prism-dwd.json)
+
+<details>
+<summary>December 7 · earlier Tela B and Continuum V3.9 comparisons</summary>
+
+For the 660 × 888 trials, both sides switched to **Comfy-Org FL2VA INT8 ConvRot (20.97 GB)** so that V3.9 and B could use the same checkpoint for the standard video VAE and X2 comparisons. The DWD comparison above uses PRISM on both sides. Evaluate engine differences within each pair. The 660 × 888 FL2VA pairs use the same opening image, base seed 42 and lo-fi prompt. Each route ran once cold and once warm. X2 samples at **352 × 448**, doubles to **704 × 896** with the X2 Detail INT8 VAE, then crops to **660 × 888**. X2 chunking was tested with a separate workflow.
+
+| Checkpoint and decode | V3.9 first / warm | Tela B first / warm | Warm peak VRAM V3.9 / B | Clip · V3.9 left, B right |
+| --- | ---: | ---: | ---: | --- |
+| FL2VA INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE | 323.93 / 284.72 s | 236.71 / ≈213.40 s | 15.26 / 15.26 GiB | [![Play the FL2VA standard VAE comparison](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-vae-v39-vs-tela-b.mp4) |
+| FL2VA INT8 · piFlow X2 · 2 steps · X2 Detail INT8 VAE | 76.32 / 40.69 s | 57.77 / 34.32 s | 15.03 / 15.25 GiB | [![Play the FL2VA X2 comparison](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-x2-v39-vs-tela-b.mp4) |
+| PRISM INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE · 472 × 636, 24 fps, ~15 s | 153.55 / 116.06 s | 111.29 / 88.93 s | 15.25 / 15.40 GiB | [![Play the earlier 0.3 MP PRISM standard VAE comparison](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/prism-03mp-v39-vs-tela-b.mp4) |
+
+The warm FL2VA standard-VAE time for B comes from the GPU sampling interval. B had smaller brightness changes at both joins in the 660 × 888 clips. V3.9 made smaller frame-to-frame changes in the earlier 0.3 MP clip, while B kept audio levels steadier. The earlier video shows the original B run and the table includes its later warm measurement. [FL2VA trial data](docs/benchmarks/long-video/measurements.json) · [0.3 MP trial data](docs/benchmarks/long-video/prism-03mp.json)
+
+</details>
+
+#### Continuum V3.9 setup
+
+Install [H3 Continuum](https://github.com/ukr8b3g-cmyk/ComfyUI-H3-Continuum) and [ComfyUI-piFlow](https://github.com/Lakonik/ComfyUI-piFlow) in the same ComfyUI installation. Set `TELA_COMFY_ROOT` to the ComfyUI folder and `TELA_COMFY_PYTHON` to its Python executable before launching Studio. Tela B and None use Tela directly.
+
 ## Why this release uses Tela v0.4.38
 
-Tela Studio v0.1.0-beta.2 uses **Tela v0.4.38** as its tested engine baseline. In the December 7, 2026 comparison, v0.5.1 reduced generation time and peak VRAM for both NVFP4 + Pika 6 presets. We kept v0.4.38 for this release because of how those two clips moved.
+Tela Studio v0.1.0-beta.3 uses **Tela v0.4.38** as its tested engine baseline. In the December 7, 2026 comparison, v0.5.1 reduced generation time and peak VRAM for both NVFP4 + Pika 6 presets. We kept v0.4.38 for this release because of how those two clips moved.
 
-- **FL2VA NVFP4 + Pika 6.** Head tilt and mouth movement were clearer with v0.4.38. The whole-frame optical-flow score dropped from 1.449 in v0.4.38 to 0.317 in v0.5.1.
-- **Ref2VA NVFP4 + Pika 6.** Head direction and the timing of blinks and mouth movements changed in v0.5.1. Whole-frame motion was similar across the three clips. The optical-flow scores were 1.462 in v0.4.33, 1.464 in v0.4.38, and 1.434 in v0.5.1.
-- **FL2VA INT8 + DWD 1.5.** Head and mouth movement looked similar across versions in this clip.
+- **Sfumato FL2VA NVFP4 (12.83 GB) + Pika 6.** Head tilt and mouth movement were clearer with v0.4.38. The whole-frame optical-flow score dropped from 1.449 in v0.4.38 to 0.317 in v0.5.1.
+- **Sfumato Ref2VA NVFP4 (12.83 GB) + Pika 6.** Head direction and the timing of blinks and mouth movements changed in v0.5.1. Whole-frame motion was similar across the three clips. The optical-flow scores were 1.462 in v0.4.33, 1.464 in v0.4.38, and 1.434 in v0.5.1.
+- **Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + DWD 1.5.** Head and mouth movement looked similar across versions in this clip.
 
 | Preset | v0.4.38 warm time / peak VRAM | v0.5.1 warm time / peak VRAM |
 |---|---:|---:|
-| FL2VA NVFP4 + Pika 6 | 33.23 s / 15.53 GiB | 27.77 s / 14.11 GiB |
-| Ref2VA NVFP4 + Pika 6 | 32.70 s / 15.51 GiB | 26.99 s / 14.07 GiB |
-| FL2VA INT8 + DWD 1.5 | 27.11 s / 15.08 GiB | 27.97 s / 15.28 GiB |
+| Sfumato FL2VA NVFP4 (12.83 GB) + Pika 6 | 33.23 s / 15.53 GiB | 27.77 s / 14.11 GiB |
+| Sfumato Ref2VA NVFP4 (12.83 GB) + Pika 6 | 32.70 s / 15.51 GiB | 26.99 s / 14.07 GiB |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + DWD 1.5 | 27.11 s / 15.08 GiB | 27.97 s / 15.28 GiB |
 
 Tested with one 2D anime image on an RTX 5060 Ti 16 GB. Each preset used the same inputs, prompt and seed across versions. Output was 440 × 592 at 24 fps, 124 frames (5.17 s), with audio. The optical-flow score used the mean over time of the 90th percentile of motion between adjacent frames. The engine choice reflects the motion seen in these clips. [Tela v0.4.38](https://github.com/sfumato-ai/tela/releases/tag/v0.4.38) · [Tela v0.5.1](https://github.com/sfumato-ai/tela/releases/tag/v0.5.1)
 
@@ -38,9 +76,9 @@ Tested with one 2D anime image on an RTX 5060 Ti 16 GB. Each preset used the sam
 
 | Preset / steps | ComfyUI cold | Tela Studio cold | ComfyUI warm | Tela Studio warm | A/B with audio |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
-| PRISM INT8 + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
-| FL2VA INT8 + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + Pika 6 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB) + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB) + DWD 1.5 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + piFlow X2 · ComfyUI left, Tela Studio right](docs/benchmarks/720p/piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
 Click a thumbnail to play the video with audio in your browser. **ComfyUI is on the left and Tela Studio is on the right.** The clips show one warm run each. The table shows three-run means.
 
@@ -51,7 +89,7 @@ Click a thumbnail to play the video with audio in your browser. **ComfyUI is on 
 <details>
 <summary>Earlier benchmarks</summary>
 
-- **Included clip in about 46 seconds.** FL2VA NVFP4 with Pika 6 Steps saved a 384 × 504, 5.17-second MP4 with audio in 45.81 seconds on an RTX 5060 Ti 16 GB. [Measurement data](examples/first-shot-measurements.json)
+- **Included clip in about 46 seconds.** Sfumato FL2VA NVFP4 (12.83 GB) with Pika 6 Steps saved a 384 × 504, 5.17-second MP4 with audio in 45.81 seconds on an RTX 5060 Ti 16 GB. [Measurement data](examples/first-shot-measurements.json)
 - **Upstream Tela vs. ComfyUI.** Five warm Dense runs on RTX 4090 produced an approximately three-second 736 × 1024 image-to-video clip with audio. ComfyUI 0.45 INT8 averaged 26.64 seconds and Tela INT8 averaged 20.78 seconds, about 1.28× the speed. Tela W4A8 averaged 23.28 seconds at 15.1 GiB. ComfyUI INT8 used 23.3 GiB. [Sfumato benchmark](https://github.com/sfumato-ai/tela#:~:text=Across%205%20warm%20Dense%20runs)
 - **X2-Stream in ComfyUI.** On an RTX 5060 Ti 16 GB, the same live-action input produced a 5.17-second clip sampled at 480 × 768 and decoded at 960 × 1536. Dense took 44.81 seconds and Spark took 33.02 seconds. [Measurement data](examples/first-shot-measurements.json)
 
@@ -77,7 +115,7 @@ For the 720×968 X2 pair, the comparison took **0.87 s vs. 3.31 s**, a saving of
 
 ### 1. Get Studio and Node.js
 
-Download **Tela-Studio-v0.1.0-beta.2-win-x64.zip** from [Releases](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases). Extract the whole ZIP to a writable folder, for example `D:\Apps\Tela-Studio`. Install a [Node.js LTS Windows x64 build](https://nodejs.org/en/download). Use Node.js 22.12 or later. Keep the installer's PATH option enabled.
+Download **Tela-Studio-v0.1.0-beta.3-win-x64.zip** from [Releases](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases). Extract the whole ZIP to a writable folder, for example `D:\Apps\Tela-Studio`. Install a [Node.js LTS Windows x64 build](https://nodejs.org/en/download). Use Node.js 22.12 or later. Keep the installer's PATH option enabled.
 
 ### 2. Install FFmpeg and check PATH
 
@@ -119,6 +157,16 @@ Use one FL2VA checkpoint for the example. Copy it from `dit/` into `models/diffu
 
 You can change the GPU-based preset selection in **Models & LoRA**. Sfumato's native NVFP4 checkpoints require Blackwell. For other hardware and model combinations, point `TELA_BIN` to a compatible build. [NVFP4 compatibility](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4)
 
+### FL2VA and PRISM checkpoints used in the examples
+
+| Checkpoint | Filename | File size | Source |
+| --- | --- | --- | --- |
+| Comfy-Org FL2VA INT8 ConvRot | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | 20.97 GB / 19.53 GiB | [Download page](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
+| OliviaRossi PRISM DMAD＋PDMD INT8 | `PRISM_DMAD_PDMD_int8.safetensors` | 20.28 GB / 18.89 GiB | [Download page](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM/blob/main/PRISM_DMAD_PDMD_int8.safetensors) |
+| Sfumato FL2VA NVFP4 | `minimax-h3-fl2va-nvfp4.safetensors` | 12.83 GB / 11.95 GiB | [Download page](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/blob/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+File sizes are for the checkpoint on disk. The benchmark tables report peak GPU VRAM separately. The Pika 6 and piFlow X2 rows in the 720p benchmark use the same Comfy-Org FL2VA checkpoint with different adapters and decoding paths. Studio shows the measured size of the selected file next to its display name.
+
 ### Text encoders, VAEs and LoRAs
 
 | Folder under `models` | File | Use |
@@ -138,9 +186,9 @@ You can change the GPU-based preset selection in **Models & LoRA**. Sfumato's na
 
 **INT8 video models.** Select [`minimax_h3_fl2va_pruned_int8_convrot.safetensors`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) for FL2VA or [`minimax_h3_ref2va_pruned_int8_convrot.safetensors`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) for Ref2VA from an existing ComfyUI library. The base schedule can run without a LoRA. Use the matching adapter for the Pika 6-step and Turbo 8-step presets. [Tela model layout](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md#model-directory--weights)
 
-**piFlow X2-Stream.** Choose the final size in Studio. Tela samples at half the width and height in two pi-Flow steps and decodes the latents at double the dimensions with the X2 Detail VAE. The preset uses FL2VA INT8 and [`pi_h3_2step_adapter`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors) (`models/adapters/` or `models/loras/`). Choose the text encoder, the regular input video VAE, the FP32 audio VAE and the prepared X2 INT8 decoder in the shot's **Models & LoRA** panel. The default X2 decoder path within the model library is `vae/h3_x2_stream/MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors`. [X2 weights and conversion](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream#2-place-the-models)
+**piFlow X2-Stream.** Choose the final size in Studio. Tela samples at half the width and height in two pi-Flow steps and decodes the latents at double the dimensions with the X2 Detail VAE. The preset uses Comfy-Org FL2VA INT8 ConvRot (20.97 GB) and [`pi_h3_2step_adapter`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors) (`models/adapters/` or `models/loras/`). Choose the text encoder, the regular input video VAE, the FP32 audio VAE and the prepared X2 INT8 decoder in the shot's **Models & LoRA** panel. The default X2 decoder path within the model library is `vae/h3_x2_stream/MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors`. [X2 weights and conversion](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream#2-place-the-models)
 
-**pi-H3 DWD 1.5.** Select the preset in the shot editor to render with Tela directly. The default pairs FL2VA INT8 with [`pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) in `models/adapters/` or `models/loras/`. Select another checkpoint or the adapter from your own model folder under **Models & LoRA**. A text encoder and the input video VAE condition the first frame. DWD decodes the video, and the audio VAE decodes generated sound. The preset begins with four pi-Flow steps and Dense attention. [Tela DWD options](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md)
+**pi-H3 DWD 1.5.** Select the preset in the shot editor to render with Tela directly. The default pairs Comfy-Org FL2VA INT8 ConvRot (20.97 GB) with [`pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) in `models/adapters/` or `models/loras/`. Select another checkpoint or the adapter from your own model folder under **Models & LoRA**. A text encoder and the input video VAE condition the first frame. DWD decodes the video, and the audio VAE decodes generated sound. The preset begins with four pi-Flow steps and Dense attention. [Tela DWD options](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md)
 
 For the ComfyUI-free route, put the X2-enabled Tela v0.4.38 build in `engine/x2/` with `bin/tela.exe`, both CUDA 12 runtime DLLs next to it and its `assets/` directory. `TELA_X2_BIN` can point to an existing X2-enabled executable. X2 defaults to Spark Attention and uses Dense when the sampling size is too small for Spark. You can also select Dense in the shot settings. The generation history shows the actual Dense and Spark step counts. [Build the X2 runtime](docs/tela-x2.md#windows-rtx-50-download)
 
@@ -182,25 +230,63 @@ The Windows release ZIP includes Tela Frame Inspect. For a source checkout, down
 
 ## 日本語
 
-**Tela Studio v0.1.0-beta.2 · 実験版**
+**Tela Studio v0.1.0-beta.3 · 実験版**
 
 <img src="docs/screenshots/studio-overview.jpg" width="520" alt="開始画像、編集できるプロンプト、タイムラインを表示したTela Studioのメイン画面">
 
 Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカルUIです。素材の配置、ショット編集、タイムライン、プレビュー、生成履歴をブラウザーで操作できます。初回起動時は開始画像と編集できるプロンプトが入った作例が開きます。Tela本体は開発中のため、使うビルドに対応したモデルを選んでください。
 
+### 長尺動画 · 推奨はTela B
+
+開始・終了画像モードで **pi-H3 1.5 · 長尺** を適用し、**長尺方式**を開きます。初期値の **Tela B** は重なりのあるウィンドウで生成し、チャンクの境界をつなぎます。**なし** は1回で生成します。**Continuum V3.9** はComfyUIでチャンクを作り、V3.9の方式で映像と音声をつなぎます。適用後もモデル、秒数、出力サイズを変更できます。
+
+**pi-H3 DWD 1.5** も、[DWDの長尺に対応したTela v0.4.38](docs/tela-dwd-windowed.md) を配置すると **Tela B** が初期値になります。重複区間の最終ステップの特徴を合成し、**SolH3のDWDヘッド**でまとめてデコードします。1回で生成する場合は **なし** を選びます。公式版のみの環境ではDWDは1回で生成します。V3.9は通常の動画VAEを使う長尺プリセットで選べます。[V3.9の導入](#continuum-v39の導入)
+
+#### 12月8日 · PRISM DWD 1.5をTela Bで長尺生成
+
+**計測環境** · RTX 5060 Ti 16 GB（ドライバー616.92）· Ryzen 9 3900X · RAM 64 GiB · Windows 11 Pro 26H2（26300.9974）。
+
+左右とも **OliviaRossi PRISM DMAD＋PDMD INT8（20.28 GB）**、同じpi-H3 1.5アダプター、Dense INT8、pi-Flow 4ステップ、シード42、同じ開始画像とプロンプトを使用。素材の縦横比55:74を保ち、**660 × 888、24 fps、362フレーム（15.08秒）**で、ローファイ音楽付きです。左は約5秒のDWD動画を独立して3回生成して連結、右は141フレーム×3窓を22フレームずつ重ね、DWDでまとめてデコードしました。
+
+| 試行 | Studio投入からMP4保存まで | ピークVRAM | 動画 |
+| --- | ---: | ---: | --- |
+| 前回の左右比較・左 従来の3回生成／右 Tela B | 302.89秒／**274.34秒** | 15.50／15.26 GiB | [![従来のDWD 3回生成とTela Bの比較を再生](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-legacy-vs-tela-b.mp4) |
+| 今回のTela B再計測・同じプリセットと入力 | **269.84秒** | **14.56 GiB** | [![Tela BによるDWD再生成を再生](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-tela-b-recheck.mp4) |
+
+左右比較では、Bは腕を下ろす途中の動きと川面が境界をまたいでつながり、従来版では手を上げて紅葉を出す動きが繰り返されました。境界付近で−50 dBFS未満が続いた最長時間は、従来版の80／90 msからBの0／0 msになりました。前回のBでは別のPythonのCUDAプロセスを検出し、今回の109回の確認ではTelaのみを観測しました。各試行は1回でモデルの初回ロードを含みます。Bの2本は画素単位で異なります。[設定・計測値・継ぎ目の指標](docs/benchmarks/long-video/prism-dwd.json)
+
+<details>
+<summary>12月7日 · Tela BとContinuum V3.9の比較</summary>
+
+660 × 888の比較では、通常VAEとX2の左右で同じチェックポイントを使えるよう、モデルを両側とも **Comfy-Org FL2VA INT8 ConvRot（20.97 GB）** に切り替えました。上のDWD比較は両側ともPRISMを使用しています。方式差は各ペア内で比較してください。FL2VAは同じ開始画像、基準シード42、同じローファイのプロンプトで、初回と常駐後を各1回測定。X2は **352 × 448** で生成し、X2 Detail INT8 VAEで **704 × 896** に倍化してから **660 × 888** にクロップしました。X2のチャンク生成は別の検証用ワークフローを使用しました。
+
+| モデルとデコード | V3.9 初回／常駐後 | Tela B 初回／常駐後 | 常駐後ピークVRAM V3.9／B | 動画・左V3.9／右B |
+| --- | ---: | ---: | ---: | --- |
+| FL2VA INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE | 323.93／284.72秒 | 236.71／約213.40秒 | 15.26／15.26 GiB | [![FL2VAの通常VAE比較を再生](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-vae-v39-vs-tela-b.mp4) |
+| FL2VA INT8・piFlow X2・2ステップ・X2 Detail INT8 VAE | 76.32／40.69秒 | 57.77／34.32秒 | 15.03／15.25 GiB | [![FL2VAのX2比較を再生](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-x2-v39-vs-tela-b.mp4) |
+| PRISM INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE・472 × 636、24 fps、約15秒 | 153.55／116.06秒 | 111.29／88.93秒 | 15.25／15.40 GiB | [![前々回の0.3 MPのPRISM通常VAE比較を再生](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/prism-03mp-v39-vs-tela-b.mp4) |
+
+通常VAEのFL2VAでTela Bの常駐後時間はGPUの記録区間からの概算です。660 × 888では両方の境界でBの明るさの変化が小さく、先行の0.3 MPではV3.9の境界のフレーム間変化が小さい一方、音量はBの方が安定していました。0.3 MPの動画の右側は当時のBを固定し、表にはその後の常駐後の再計測も載せています。[FL2VAの全測定値](docs/benchmarks/long-video/measurements.json) · [0.3 MPの測定値](docs/benchmarks/long-video/prism-03mp.json)
+
+</details>
+
+##### Continuum V3.9の導入
+
+同じComfyUI環境に [H3 Continuum](https://github.com/ukr8b3g-cmyk/ComfyUI-H3-Continuum) と [ComfyUI-piFlow](https://github.com/Lakonik/ComfyUI-piFlow) を入れ、Studioの起動前に `TELA_COMFY_ROOT` にComfyUIフォルダー、`TELA_COMFY_PYTHON` にそのPython実行ファイルを指定します。Tela Bと「なし」はTela本体で生成します。
+
 ### Tela v0.4.38を採用した理由
 
-Tela Studio v0.1.0-beta.2では、動作確認の基準に **Tela v0.4.38** を採用しています。2026年12月7日の比較では、v0.5.1はNVFP4＋Pika 6の2つのプリセットで生成が速くなり、ピークVRAMも下がりました。今回は、生成された動画の動きを見てv0.4.38を採用しました。
+Tela Studio v0.1.0-beta.3では、動作確認の基準に **Tela v0.4.38** を採用しています。2026年12月7日の比較では、v0.5.1はNVFP4＋Pika 6の2つのプリセットで生成が速くなり、ピークVRAMも下がりました。今回は、生成された動画の動きを見てv0.4.38を採用しました。
 
-- **FL2VA NVFP4＋Pika 6**。頭の傾きと口の開閉はv0.4.38の方がはっきりしていました。画面全体のオプティカルフローの値は、v0.4.38の1.449からv0.5.1の0.317に下がりました。
-- **Ref2VA NVFP4＋Pika 6**。v0.5.1では、頭を傾ける向きや、まばたき・口の動きのタイミングが変わりました。画面全体の動きの量は3版で近く、オプティカルフローの値はv0.4.33が1.462、v0.4.38が1.464、v0.5.1が1.434でした。
-- **FL2VA INT8＋DWD 1.5**。今回の動画では、頭と口の動きは各バージョンでおおむね同じでした。
+- **Sfumato FL2VA NVFP4 (12.83 GB)＋Pika 6**。頭の傾きと口の開閉はv0.4.38の方がはっきりしていました。画面全体のオプティカルフローの値は、v0.4.38の1.449からv0.5.1の0.317に下がりました。
+- **Sfumato Ref2VA NVFP4 (12.83 GB)＋Pika 6**。v0.5.1では、頭を傾ける向きや、まばたき・口の動きのタイミングが変わりました。画面全体の動きの量は3版で近く、オプティカルフローの値はv0.4.33が1.462、v0.4.38が1.464、v0.5.1が1.434でした。
+- **Comfy-Org FL2VA INT8 ConvRot (20.97 GB)＋DWD 1.5**。今回の動画では、頭と口の動きは各バージョンでおおむね同じでした。
 
 | プリセット | v0.4.38 常駐後の時間／ピークVRAM | v0.5.1 常駐後の時間／ピークVRAM |
 |---|---:|---:|
-| FL2VA NVFP4＋Pika 6 | 33.23秒／15.53 GiB | 27.77秒／14.11 GiB |
-| Ref2VA NVFP4＋Pika 6 | 32.70秒／15.51 GiB | 26.99秒／14.07 GiB |
-| FL2VA INT8＋DWD 1.5 | 27.11秒／15.08 GiB | 27.97秒／15.28 GiB |
+| Sfumato FL2VA NVFP4 (12.83 GB)＋Pika 6 | 33.23秒／15.53 GiB | 27.77秒／14.11 GiB |
+| Sfumato Ref2VA NVFP4 (12.83 GB)＋Pika 6 | 32.70秒／15.51 GiB | 26.99秒／14.07 GiB |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB)＋DWD 1.5 | 27.11秒／15.08 GiB | 27.97秒／15.28 GiB |
 
 RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各プリセット内で素材・プロンプト・シードを揃え、440 × 592、24 fps・124フレーム（5.17秒）、音声付きで出力しました。オプティカルフローの値は、隣接フレーム間の動きの90パーセンタイルを時間平均したものです。採用判断は、この条件で生成した動画の動きに基づきます。 [Tela v0.4.38](https://github.com/sfumato-ai/tela/releases/tag/v0.4.38) · [Tela v0.5.1](https://github.com/sfumato-ai/tela/releases/tag/v0.5.1)
 
@@ -216,9 +302,9 @@ RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各
 
 | プリセット／ステップ | ComfyUI 初回 | Tela Studio 初回 | ComfyUI 常駐後 | Tela Studio 常駐後 | 音声付き比較 |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
-| PRISM INT8 + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
-| FL2VA INT8 + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + Pika 6 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB) + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB) + DWD 1.5 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![Comfy-Org FL2VA INT8 ConvRot (20.97 GB) + piFlow X2 · 左 ComfyUI、右 Tela Studio](docs/benchmarks/720p/piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
 サムネイルをクリックするとブラウザーで動画を再生できます。**左がComfyUI、右がTela Studio**です。各動画は常駐後の1試行、表は3回の平均です。
 
@@ -229,7 +315,7 @@ RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各
 <details>
 <summary>過去の計測</summary>
 
-- **同梱の作例を約46秒で生成。** RTX 5060 Ti 16 GBでFL2VA NVFP4＋Pika 6ステップを使用し、384 × 504、5.17秒の音声付きMP4を45.81秒で保存しました。 [測定データ](examples/first-shot-measurements.json)
+- **同梱の作例を約46秒で生成。** RTX 5060 Ti 16 GBでSfumato FL2VA NVFP4 (12.83 GB)＋Pika 6ステップを使用し、384 × 504、5.17秒の音声付きMP4を45.81秒で保存しました。 [測定データ](examples/first-shot-measurements.json)
 - **Tela本家のComfyUI比較。** RTX 4090で736 × 1024、約3秒の音声付きI2Vを、Denseで常駐後に5回ずつ計測。平均はComfyUI 0.45 INT8が26.64秒、Tela INT8が20.78秒（約1.28倍の速度）。Tela W4A8は23.28秒・15.1 GiB、ComfyUI INT8は23.3 GiBでした。 [Sfumatoの公開ベンチマーク](https://github.com/sfumato-ai/tela#:~:text=Across%205%20warm%20Dense%20runs)
 - **ComfyUI上のX2-Stream比較。** RTX 5060 Ti 16 GBで実写風の同じ素材を使用。480 × 768から960 × 1536に倍化した5.17秒の動画は、Denseで44.81秒、Sparkで33.02秒でした。 [測定データ](examples/first-shot-measurements.json)
 
@@ -255,7 +341,7 @@ RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各
 
 #### 1. StudioとNode.jsを入れる
 
-[リリース](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases)から `Tela-Studio-v0.1.0-beta.2-win-x64.zip` を取得し、`D:\Apps\Tela-Studio` など書き込み可能なフォルダーに解凍します。[Node.jsのWindows x64向けLTS](https://nodejs.org/en/download)から22.12以降を入れ、インストーラーのPATH追加を有効にします。
+[リリース](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases)から `Tela-Studio-v0.1.0-beta.3-win-x64.zip` を取得し、`D:\Apps\Tela-Studio` など書き込み可能なフォルダーに解凍します。[Node.jsのWindows x64向けLTS](https://nodejs.org/en/download)から22.12以降を入れ、インストーラーのPATH追加を有効にします。
 
 #### 2. FFmpegを用意してPATHを確認する
 
@@ -297,6 +383,16 @@ New-Item -ItemType Directory -Force .\models | Out-Null
 
 プリセットが選んだモデルは **モデル・LoRA** から変更できます。SfumatoのネイティブNVFP4はBlackwell向けです。別のGPUや形式を試す場合は、対応エンジンを `TELA_BIN` で指定します。 [対応GPU](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4)
 
+#### 作例で使ったFL2VA・PRISMのチェックポイント
+
+| チェックポイント | 実ファイル名 | ファイル容量 | 配布元 |
+| --- | --- | --- | --- |
+| Comfy-Org FL2VA INT8 ConvRot | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | 20.97 GB / 19.53 GiB | [配布ページ](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
+| OliviaRossi PRISM DMAD＋PDMD INT8 | `PRISM_DMAD_PDMD_int8.safetensors` | 20.28 GB / 18.89 GiB | [配布ページ](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM/blob/main/PRISM_DMAD_PDMD_int8.safetensors) |
+| Sfumato FL2VA NVFP4 | `minimax-h3-fl2va-nvfp4.safetensors` | 12.83 GB / 11.95 GiB | [配布ページ](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/blob/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+表の容量はディスク上のチェックポイント単体です。ベンチマーク表のピークVRAMは生成時に計測した値です。720p比較のPika 6とpiFlow X2は、同じComfy-Org FL2VAのチェックポイントに別々のアダプターとデコード方式を使っています。Studioは選択した実ファイルの容量をモデル表示名の横に表示します。
+
 #### テキストエンコーダー、VAE、LoRA
 
 | `models` 内の配置先 | ファイル | 用途 |
@@ -316,9 +412,9 @@ New-Item -ItemType Directory -Force .\models | Out-Null
 
 **INT8の動画モデル。** 既存のComfyUIモデル棚から、FL2VAは [`minimax_h3_fl2va_pruned_int8_convrot.safetensors`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors)、Ref2VAは [`minimax_h3_ref2va_pruned_int8_convrot.safetensors`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) を指定できます。標準スケジュールではLoRAは任意です。Pika 6ステップとTurbo 8ステップは対応LoRAを使います。 [Telaのモデル配置](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md#model-directory--weights)
 
-**piFlow X2-Stream。** Studioで最終サイズを選ぶと、Telaが縦横半分でpi-Flow 2ステップの生成を行い、潜在データをX2 Detail VAEで縦横2倍にデコードします。初期構成はFL2VA INT8と [`pi_h3_2step_adapter`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors)（`models/adapters/` または `models/loras/`）です。ショットの「モデル・LoRA」で、テキストエンコーダー、入力側の通常の動画VAE、FP32音声VAE、変換済みのX2 INT8デコーダーを選べます。モデルフォルダー内のX2デコーダーの既定位置は `vae/h3_x2_stream/MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors` です。 [X2の重みと変換手順](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream#2-place-the-models)
+**piFlow X2-Stream。** Studioで最終サイズを選ぶと、Telaが縦横半分でpi-Flow 2ステップの生成を行い、潜在データをX2 Detail VAEで縦横2倍にデコードします。初期構成はComfy-Org FL2VA INT8 ConvRot (20.97 GB)と [`pi_h3_2step_adapter`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors)（`models/adapters/` または `models/loras/`）です。ショットの「モデル・LoRA」で、テキストエンコーダー、入力側の通常の動画VAE、FP32音声VAE、変換済みのX2 INT8デコーダーを選べます。モデルフォルダー内のX2デコーダーの既定位置は `vae/h3_x2_stream/MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors` です。 [X2の重みと変換手順](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream#2-place-the-models)
 
-**pi-H3 DWD 1.5。** ショット編集でプリセットを選ぶと、Tela本体で生成します。初期構成はFL2VA INT8と、`models/adapters/` または `models/loras/` に置いた [`pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) です。「モデル・LoRA」で別のモデルや手持ちのアダプターを指定できます。開始画像の処理にはテキストエンコーダーと入力側の動画VAEを使い、映像はDWD、生成音声は音声VAEでデコードします。プリセットの初期値はpi-Flow 4ステップとDense Attentionです。 [TelaのDWD設定](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md)
+**pi-H3 DWD 1.5。** ショット編集でプリセットを選ぶと、Tela本体で生成します。初期構成はComfy-Org FL2VA INT8 ConvRot (20.97 GB)と、`models/adapters/` または `models/loras/` に置いた [`pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors`](https://huggingface.co/Lakonik/pi-H3/blob/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) です。「モデル・LoRA」で別のモデルや手持ちのアダプターを指定できます。開始画像の処理にはテキストエンコーダーと入力側の動画VAEを使い、映像はDWD、生成音声は音声VAEでデコードします。プリセットの初期値はpi-Flow 4ステップとDense Attentionです。 [TelaのDWD設定](https://github.com/sfumato-ai/tela/blob/v0.4.11/docs/cli.md)
 
 ComfyUIなしで使うには、X2対応Tela v0.4.38を `engine/x2/` に配置します。`bin/tela.exe` と同じフォルダーにCUDA 12のDLL 2点を置き、`assets/` も配置してください。手持ちのX2対応実行ファイルは `TELA_X2_BIN` で指定できます。X2の初期値はSpark Attentionで、生成時の解像度がSparkの適用範囲より小さければDenseに切り替わります。ショットの生成設定でDenseを選ぶこともできます。生成履歴にはDenseとSparkで実行したステップ数が表示されます。 [X2対応版のビルド手順](docs/tela-x2.md#windows-rtx-50向けの配布版)
 

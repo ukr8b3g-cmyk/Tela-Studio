@@ -1,0 +1,233 @@
+diff --git a/native/src/models/h3/dit_sampler.h b/native/src/models/h3/dit_sampler.h
+index 417e04c..5ca3e99 100644
+--- a/native/src/models/h3/dit_sampler.h
++++ b/native/src/models/h3/dit_sampler.h
+@@ -19,6 +19,7 @@ struct DwdCapture {
+ 
+ void evaluate_with_capture(Model& model, const Request& request, int step, const plan::Settings& attention,
+                            const float* x_in, float* denoised, const DwdCapture* capture, cudaStream_t stream);
++void decode_dwd(Model& model, const Request& request, const DwdCapture& capture, Result& result, cudaStream_t stream);
+ 
+ void step_euler(const Request& request, const Latents& latents, int step, const float* denoised, float* x,
+                 cudaStream_t stream);
+diff --git a/native/src/models/h3/dit_sampler.cpp b/native/src/models/h3/dit_sampler.cpp
+index 738aa57..d33e8e2 100644
+--- a/native/src/models/h3/dit_sampler.cpp
++++ b/native/src/models/h3/dit_sampler.cpp
+@@ -451,10 +451,10 @@ struct StepCacheRunner {
+   }
+ };
+ 
+-void run_dwd_head(Model& model, const Request& request, const DwdCapture& capture, CfgState& cfg, Result& result,
+-                  cudaStream_t stream) {
++}
++
++void decode_dwd(Model& model, const Request& request, const DwdCapture& capture, Result& result, cudaStream_t stream) {
+   if (model.graph_cache) model.graph_cache->clear();
+-  cfg.arena.release();
+   model.arena.release();
+   std::size_t free_b = 0, total_b = 0;
+   CUDA_CHECK(cudaMemGetInfo(&free_b, &total_b));
+@@ -475,6 +475,8 @@ void run_dwd_head(Model& model, const Request& request, const DwdCapture& captur
+   result.dwd_height = dwd.height;
+ }
+ 
++namespace {
++
+ struct PreparedLayout {
+   std::size_t ref_stage_bytes = 0, floats = 0;
+   int steps = 0;
+@@ -873,8 +875,10 @@ Result render(Model& model, const Request& request, const plan::Settings& attent
+     d2h_guard.dismiss();
+   }
+ 
+-  if (has_dwd && dwd_capture.video_h != nullptr)
+-    run_dwd_head(model, request, dwd_capture, cfg, result, stream);
++  if (has_dwd && dwd_capture.video_h != nullptr) {
++    cfg.arena.release();
++    decode_dwd(model, request, dwd_capture, result, stream);
++  }
+   return result;
+ }
+ 
+diff --git a/native/src/models/h3/dit_windowed.cpp b/native/src/models/h3/dit_windowed.cpp
+index e0514ff..943bc1e 100644
+--- a/native/src/models/h3/dit_windowed.cpp
++++ b/native/src/models/h3/dit_windowed.cpp
+@@ -1,5 +1,6 @@
+ #include "models/h3/dit_sampler_internal.h"
+ 
++#include "core/bump.h"
+ #include "core/check.h"
+ #include "core/cuda_raii.h"
+ #include "core/log.h"
+@@ -919,9 +920,88 @@ void stage_joint_window(const Buffers& b, const Request& base, const WindowConte
+   sl.h2d_busy = true;
+ }
+ 
++struct WindowDwd {
++  Arena device;
++  DwdCapture capture;
++  std::size_t token_elems = 0;
++  std::vector<__nv_bfloat16> staging;
++  std::vector<float> sum, weights;
++  std::array<float, curve_dim> curve{};
++  int captured_windows = 0;
++
++  void prepare(const Request& base, int window_t) {
++    token_elems = std::size_t(base.video_h / 2) * (base.video_w / 2) * hidden;
++    const std::size_t all_elems = std::size_t(base.video_t) * token_elems;
++    const std::size_t window_elems = std::size_t(window_t) * token_elems;
++    const std::size_t host_bytes = all_elems * (sizeof(float) + sizeof(__nv_bfloat16));
++    const auto available = os::host_mem_available_bytes();
++    if (available && host_bytes > available)
++      throw std::runtime_error("sampler: insufficient host memory for windowed DWD capture");
++    staging.resize(window_elems);
++    sum.resize(all_elems);
++    weights.resize(base.video_t);
++    allocate(window_elems);
++  }
++
++  void accumulate(const ContextWindow& win, cudaStream_t stream) {
++    std::array<float, curve_dim> window_curve{};
++    CUDA_CHECK(cudaMemcpyAsync(staging.data(), capture.video_h, staging.size() * sizeof(__nv_bfloat16),
++                               cudaMemcpyDeviceToHost, stream));
++    CUDA_CHECK(cudaMemcpyAsync(window_curve.data(), capture.t_emb, sizeof(window_curve),
++                               cudaMemcpyDeviceToHost, stream));
++    gpu::sync_download(stream);
++    if (captured_windows == 0) curve = window_curve;
++    else if (curve != window_curve)
++      throw std::runtime_error("sampler: windowed DWD requires one shared final video timestep");
++    ++captured_windows;
++    for (int offset = 0; offset < win.video_len; ++offset) {
++      const int token = win.video_begin + offset;
++      const float weight = win.video_weights[offset];
++      const auto* src = staging.data() + std::size_t(offset) * token_elems;
++      auto* dst = sum.data() + std::size_t(token) * token_elems;
++      for (std::size_t i = 0; i < token_elems; ++i) dst[i] += weight * __bfloat162float(src[i]);
++      weights[token] += weight;
++    }
++  }
++
++  void decode(Model& model, const Request& base, Result& result, cudaStream_t stream) {
++    std::vector<__nv_bfloat16>().swap(staging);
++    staging.resize(sum.size());
++    for (int token = 0; token < base.video_t; ++token) {
++      if (!(weights[token] > 0.f)) throw std::runtime_error("sampler: missing windowed DWD video tokens");
++      const float inv = 1.f / weights[token];
++      const std::size_t offset = std::size_t(token) * token_elems;
++      for (std::size_t i = 0; i < token_elems; ++i)
++        staging[offset + i] = __float2bfloat16_rn(sum[offset + i] * inv);
++    }
++    std::vector<float>().swap(sum);
++    model.arena.release();
++    allocate(staging.size());
++    CUDA_CHECK(cudaMemcpyAsync(capture.video_h, staging.data(), staging.size() * sizeof(__nv_bfloat16),
++                               cudaMemcpyHostToDevice, stream));
++    CUDA_CHECK(cudaMemcpyAsync(capture.t_emb, curve.data(), sizeof(curve), cudaMemcpyHostToDevice, stream));
++    gpu::sync_setup(stream);
++    std::vector<__nv_bfloat16>().swap(staging);
++    decode_dwd(model, base, capture, result, stream);
++    log("dwd_windowed", std::format("windows={} latent_frames={} frames={} blend=hidden_weighted",
++                                    captured_windows, base.video_t, result.dwd_frame_count));
++  }
++
++  void allocate(std::size_t elems) {
++    Bump measured = Bump::measure();
++    measured.alloc<__nv_bfloat16>(elems, 256);
++    measured.alloc<float>(curve_dim, 256);
++    device.resize(measured.bytes());
++    Bump buffers = Bump::over(device.at(0), device.capacity());
++    capture.video_h = buffers.alloc<__nv_bfloat16>(elems, 256);
++    capture.t_emb = buffers.alloc<float>(curve_dim, 256);
++  }
++};
++
+ void run_joint_phase(Model& model, const Request& base, std::span<const ContextWindow> windows, WindowContext& ctx,
+                      RestoreReblock& restore_reblock, QkvStatsBank& qkv_bank, WindowProgress& wp,
+-                     std::vector<float>& x_video, std::vector<float>& x_audio, Result& result, cudaStream_t stream) {
++                     std::vector<float>& x_video, std::vector<float>& x_audio, Result& result,
++                     WindowDwd* dwd, cudaStream_t stream) {
+   const Buffers& b = model.buffers;
+   Latents phase2_latents = b.latents;
+   if (ctx.phase2_disable_mask) phase2_latents.mask = nullptr;
+@@ -936,6 +1016,8 @@ void run_joint_phase(Model& model, const Request& base, std::span<const ContextW
+   for (int step = ctx.seq_steps; step < ctx.steps; ++step) {
+     perf::Range nvtx_step("dit_step");
+     const auto step_t0 = std::chrono::steady_clock::now();
++    const bool capture_dwd = dwd != nullptr && step + 1 == ctx.steps;
++    if (capture_dwd) dwd->prepare(base, ctx.win_t);
+     std::fill(acc_video.begin(), acc_video.end(), 0.f);
+     std::fill(w_video.begin(), w_video.end(), 0.f);
+     if (!ctx.audio_forced && ctx.total_a_floats > 0) {
+@@ -976,7 +1058,9 @@ void run_joint_phase(Model& model, const Request& base, std::span<const ContextW
+       if (!ctx.phase2_shared_tables) activate_window(model, windows, ctx, wi, stream, false);
+       wp.active_unit = int(windows.size()) * ctx.seq_steps + (step - ctx.seq_steps) * int(windows.size()) + int(wi);
+       mask_input(ctx.win_reqs[wi], phase2_latents, step, b.x, b.x_in, stream);
+-      evaluate(model, ctx.win_reqs[wi], step, ctx.win_attn, b.x_in, b.denoised, stream);
++      evaluate_with_capture(model, ctx.win_reqs[wi], step, ctx.win_attn, b.x_in, b.denoised,
++                            capture_dwd ? &dwd->capture : nullptr, stream);
++      if (capture_dwd) dwd->accumulate(windows[wi], stream);
+       mask_output(ctx.win_reqs[wi], phase2_latents, step, b.denoised, stream);
+       if (qkv_bank.enabled) {
+         qkv_bank.valid[wi] = model.buffers.qkv_stats_valid;
+@@ -1035,6 +1119,7 @@ Request make_window_request(const Request& base, std::span<const ContextWindow>
+     if (any_pin_a && tmpl.pin_audio.empty() && tmpl.audio_len > 1) tmpl.pin_audio = {0, 1};
+   }
+   Request out = build_window_request(base, tmpl, seq_steps > 0, true);
++  out.dwd_adapter = base.dwd_adapter;
+   if (base.sigmas.size() >= 2) {
+     const int steps = int(base.sigmas.size()) - 1;
+     const int k = std::clamp(seq_steps, 0, steps);
+@@ -1061,10 +1146,11 @@ Result render_windowed(Model& model, const Request& base, std::span<const Contex
+   if (windows.empty()) throw std::runtime_error("sampler: render_windowed requires at least one window");
+   if (base.cfg_scale > 1.0f)
+     throw std::runtime_error("sampler: render_windowed does not support CFG (--cfg > 1.0); use --cfg 1.0 or increase --window-frames");
+-  if (!base.dwd_adapter.empty())
+-    throw std::runtime_error("sampler: render_windowed does not support --dwd-adapter; disable --dwd-adapter or increase --window-frames");
+   const int steps = int(base.sigmas.size()) - 1;
+   if (steps < 1) throw std::runtime_error("sampler: render_windowed needs at least 2 sigmas");
++  const bool use_dwd = !base.dwd_adapter.empty();
++  if (use_dwd && seq_steps >= steps)
++    throw std::runtime_error("sampler: windowed DWD requires a joint final step; use --window-blend warmup");
+ 
+   WindowProgress wp(model, int(windows.size()) * steps);
+   RestoreReblock restore_reblock{model.plan.reblock_cache, std::move(model.plan.reblock_cache), nullptr, {}, stream};
+@@ -1084,6 +1170,7 @@ Result render_windowed(Model& model, const Request& base, std::span<const Contex
+ 
+   Result result;
+   result.refiner_ms = ctx.refiner_ms;
++  WindowDwd dwd;
+   std::vector<float> x_video, x_audio;
+   if (seq_steps > 0) {
+     SeqState seq = run_sequential_phase(model, base, windows, ctx, restore_reblock, qkv_bank, wp, result, stream);
+@@ -1095,12 +1182,14 @@ Result render_windowed(Model& model, const Request& base, std::span<const Contex
+   }
+   if (seq_steps < ctx.steps) {
+     prepare_phase2_state(model, base, windows, ctx, restore_reblock, stream);
+-    run_joint_phase(model, base, windows, ctx, restore_reblock, qkv_bank, wp, x_video, x_audio, result, stream);
++    run_joint_phase(model, base, windows, ctx, restore_reblock, qkv_bank, wp, x_video, x_audio, result,
++                    use_dwd ? &dwd : nullptr, stream);
+   }
+ 
+   plan::sync(model.plan);
+   if (model.ref_lora) model.ref_lora->sync();
+   gpu::sync_download(stream);
++  if (use_dwd) dwd.decode(model, base, result, stream);
+   result.video = std::move(x_video);
+   result.audio = std::move(x_audio);
+   return result;
+diff --git a/native/src/engine/engine.cpp b/native/src/engine/engine.cpp
+index d2f767a..57f3e6e 100644
+--- a/native/src/engine/engine.cpp
++++ b/native/src/engine/engine.cpp
+@@ -1010,9 +1010,6 @@ void encode_and_pack(h3_engine& e, RenderState& s, h3_outputs& out) {
+   s.wplan = plan_windows(s.geometry.video_t, s.geometry.audio_t, s.geometry.total_ref_audio_t(), e.options.window_frames,
+                          e.options.window_overlap, win_budget, s.geometry.height / 16, s.geometry.width / 16,
+                          ref_video_tokens);
+-  if (s.wplan.is_windowed() && !e.options.dwd_adapter.empty())
+-    throw std::runtime_error("sampler: render_windowed does not support --dwd-adapter; disable --dwd-adapter or increase --window-frames");
+-
+   ScopeGuard finish_codecs{[&] {
+     e.active_gazes = nullptr;
+     e.active_keyframes = nullptr;

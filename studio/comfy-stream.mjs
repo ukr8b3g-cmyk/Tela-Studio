@@ -8,6 +8,7 @@ import {pipeline} from 'node:stream/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import {x2WorkingSize,x2AttentionFor} from './x2.js';
 import {presetValues} from './presets.js';
+import {longSchedule,continuumGraph} from './continuation.js';
 import {dwdSchedule,dwdModel,dwdAdapter,dwdGraph,dwdRunSettings} from './dwd.js';
 
 const template=JSON.parse(fs.readFileSync(new URL('./piflow-x2-api.json',import.meta.url),'utf8'));
@@ -96,9 +97,9 @@ export class ComfyStream {
   }
   async render({id,shot,seed,first,last,file,signal,log,onState,modelPaths,customWeights}){
     if(!/^[a-f0-9-]{36}$/.test(id))throw Error('生成IDが無効です。');
-    const dwd=shot.schedule===dwdSchedule;
+    const dwd=shot.schedule===dwdSchedule,long=shot.schedule===longSchedule;
     const weights={...comfyWeights,...(dwd?{model:dwdModel,adapter:dwdAdapter,decodeVae:null}:{}),...customWeights,
-      ...(shot.audio==='none'?{audioVae:null}:{})};
+      ...(shot.audio==='none'&&!long?{audioVae:null}:{})};
     const p=presetValues(shot);
     let worker;
     const abort=()=>{void this.stop();};
@@ -121,46 +122,55 @@ export class ComfyStream {
         const result=await (await get('/upload/image',{method:'POST',body:data})).json();
         return [result.subfolder,result.name].filter(Boolean).join('/');
       };
-      const graph=structuredClone(template);
-      if(dwd)dwdGraph(graph);
-      else if(x2AttentionFor(shot)==='dense'){
-        graph['30'].inputs.model=graph['20'].inputs.model;
-        delete graph['20'];
+      if(long){
+        const registered=await (await get('/object_info/H3ContinuumSamplerV39')).json();
+        if(!registered.H3ContinuumSamplerV39)throw Error('ComfyUIにH3 Continuum V3.9を導入してください。');
       }
-      Object.assign(graph['1'].inputs,{unet_name:weights.model});
-      Object.assign(graph['2'].inputs,{adapter_name:weights.adapter,adapter_strength:weights.adapterStrength});
-      graph['3'].inputs.clip_name=weights.textEncoder;
-      graph['4'].inputs.vae_name=weights.encodeVae;
-      if(weights.audioVae)graph['5'].inputs.vae_name=weights.audioVae;
-      if(!dwd)graph['41'].inputs.vae_name=weights.decodeVae;
-      graph['7'].inputs.sampler_name=p.sampler;
-      Object.assign(graph['8'].inputs,{steps:shot.steps,min_raw_t:p.minRawT,max_raw_t:p.maxRawT,final_step_size_scale:p.lastStepScale});
-      Object.assign(graph['19'].inputs,{shift_video:p.videoShift,shift_audio:p.audioShift});
-      if(dwd){
-        graph['18'].inputs.attention=p.denseAttention;
-        if(p.sparseAttention==='off'){
-          graph['8'].inputs.model=graph['9'].inputs.model=['19',0];
+      const firstImage=first?await upload(first,'first'):null,lastImage=last?await upload(last,'last'):null;
+      const graph=long?continuumGraph({shot,seed,first:firstImage,last:lastImage,id,weights,preset:p}):structuredClone(template);
+      if(!long){
+        if(dwd)dwdGraph(graph);
+        else if(x2AttentionFor(shot)==='dense'){
+          graph['30'].inputs.model=graph['20'].inputs.model;
           delete graph['20'];
-        }else Object.assign(graph['20'].inputs,{'selection.tau':p.tau,start_percent:p.startPercent/100,end_percent:p.endPercent/100});
-      }else if(graph['20'])graph['20'].inputs.steps=shot.steps;
-      const [width,height]=dwd?[shot.width,shot.height]:x2WorkingSize(shot);
-      graph['21'].inputs.image=await upload(first,'first');
-      if(last){
-        graph['22']={class_type:'LoadImage',inputs:{image:await upload(last,'last')}};
-        graph['24']={class_type:'ImageScale',inputs:{upscale_method:'lanczos',crop:'center',image:['22',0]}};
-        graph['6'].inputs.last_frame=['24',0];
-      }
-      Object.assign(graph['6'].inputs,{prompt:shot.prompt,width,height,length:shot.frames});
-      if(!dwd)Object.assign(graph['23'].inputs,{width,height});
-      if(last)Object.assign(graph['24'].inputs,{width,height});
-      graph['10'].inputs.noise_seed=seed;
-      graph['15'].inputs.filename_prefix=id+'/result';
-      if(shot.audio==='none'){
-        if(dwd){delete graph['14'].inputs.audio;delete graph['13'];}
-        else delete graph['15'].inputs.audio;
+        }
+        Object.assign(graph['1'].inputs,{unet_name:weights.model});
+        Object.assign(graph['2'].inputs,{adapter_name:weights.adapter,adapter_strength:weights.adapterStrength});
+        graph['3'].inputs.clip_name=weights.textEncoder;
+        graph['4'].inputs.vae_name=weights.encodeVae;
+        if(weights.audioVae)graph['5'].inputs.vae_name=weights.audioVae;
+        if(!dwd)graph['41'].inputs.vae_name=weights.decodeVae;
+        graph['7'].inputs.sampler_name=p.sampler;
+        Object.assign(graph['8'].inputs,{steps:shot.steps,min_raw_t:p.minRawT,max_raw_t:p.maxRawT,final_step_size_scale:p.lastStepScale});
+        Object.assign(graph['19'].inputs,{shift_video:p.videoShift,shift_audio:p.audioShift});
+        if(dwd){
+          graph['18'].inputs.attention=p.denseAttention;
+          if(p.sparseAttention==='off'){
+            graph['8'].inputs.model=graph['9'].inputs.model=['19',0];
+            delete graph['20'];
+          }else Object.assign(graph['20'].inputs,{'selection.tau':p.tau,start_percent:p.startPercent/100,end_percent:p.endPercent/100});
+        }else if(graph['20'])graph['20'].inputs.steps=shot.steps;
+        const [width,height]=dwd?[shot.width,shot.height]:x2WorkingSize(shot);
+        graph['21'].inputs.image=firstImage;
+        if(last){
+          graph['22']={class_type:'LoadImage',inputs:{image:lastImage}};
+          graph['24']={class_type:'ImageScale',inputs:{upscale_method:'lanczos',crop:'center',image:['22',0]}};
+          graph['6'].inputs.last_frame=['24',0];
+        }
+        Object.assign(graph['6'].inputs,{prompt:shot.prompt,width,height,length:shot.frames});
+        if(!dwd)Object.assign(graph['23'].inputs,{width,height});
+        if(last)Object.assign(graph['24'].inputs,{width,height});
+        graph['10'].inputs.noise_seed=seed;
+        graph['15'].inputs.filename_prefix=id+'/result';
+        if(shot.audio==='none'){
+          if(dwd){delete graph['14'].inputs.audio;delete graph['13'];}
+          else delete graph['15'].inputs.audio;
+        }
       }
       onState('ComfyUIで生成中');
       const submit=await (await get('/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:graph})})).json();
+      const outputErrors=Object.values(submit.node_errors??{}).filter(node=>node.dependent_outputs?.includes('15'));
+      if(outputErrors.length)throw Error(outputErrors.flatMap(node=>node.errors?.map(error=>error.details||error.message)??[]).join('\n')||'ComfyUIの出力動画が見つかりません。');
       for(let i=0;i<900;i++){
         const history=await (await get('/history/'+encodeURIComponent(submit.prompt_id))).json();
         const entry=history[submit.prompt_id];
@@ -175,9 +185,10 @@ export class ComfyStream {
         await pipeline(Readable.fromWeb(output.body),fs.createWriteStream(file),{signal});
         worker.weights=weights;
         worker.generated=true;
-        return {workflow:dwd?'ComfyUI pi-H3 DWD 1.5':'ComfyUI H3 piFlow X2-Stream（変換不要版）',promptId:submit.prompt_id,
-          pid:worker.child.pid,reused,startupMs,weights,profile:dwd?dwdRunSettings(graph):{version:'1.0',steps:shot.steps,sampler:p.sampler,schedule:graph['8'].class_type,
-            minRawT:p.minRawT,maxRawT:p.maxRawT,lastStepScale:p.lastStepScale,shiftVideo:p.videoShift,shiftAudio:p.audioShift},graph};
+        return {workflow:long?'Continuum V3.9':dwd?'ComfyUI pi-H3 DWD 1.5':'ComfyUI H3 piFlow X2-Stream（変換不要版）',promptId:submit.prompt_id,
+          pid:worker.child.pid,reused,startupMs,weights,profile:dwd?dwdRunSettings(graph):{version:long?'1.5':'1.0',steps:shot.steps,sampler:p.sampler,schedule:graph['8'].class_type,
+            minRawT:p.minRawT,maxRawT:p.maxRawT,lastStepScale:p.lastStepScale,shiftVideo:p.videoShift,shiftAudio:p.audioShift},
+          continuationReport:long?['36','37'].flatMap(node=>entry.outputs?.[node]?.text??[]).join('\n'):undefined,graph};
       }
       throw Error('ComfyUIの生成がタイムアウトしました。');
     }catch(error){

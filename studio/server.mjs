@@ -14,6 +14,7 @@ import {promisify} from 'node:util';
 import {randomUUID,randomInt} from 'node:crypto';
 import {inspectRenderLog,nativeAttentionPlan,nativeAttentionResult} from './render-log.mjs';
 import {Resident,servePlan} from './resident.mjs';
+import {longSchedule,longModel,longVideoVae,longAudioVae,longTextEncoder,longBackendFor,dwdBackendFor,longLabel,longWindows,continuumPlan,dwdRuntimeHint} from './continuation.js';
 import {pipeline} from 'node:stream/promises';
 import {roles,scan,weight,directory,pick,reveal,copyOutput} from './files.mjs';
 import {captureHud} from './render-log.mjs';
@@ -28,6 +29,8 @@ const executable=process.platform==='win32'?'tela.exe':'tela';
 const exe=process.env.TELA_BIN||path.join(root,'engine','bin',executable);
 const nvfp4Exe=process.env.TELA_NVFP4_BIN||path.join(root,'engine','nvfp4','bin',executable);
 const x2Exe=process.env.TELA_X2_BIN||path.join(root,'engine','x2','bin',executable);
+const dwdWindowExe=process.env.TELA_DWD_WINDOW_BIN||path.join(root,'engine','dwd-windowed','bin',executable);
+const dwdWindowed=!!fs.statSync(dwdWindowExe,{throwIfNoEntry:false})?.isFile();
 const nativeX2=!!fs.statSync(x2Exe,{throwIfNoEntry:false})?.isFile();
 const nvfp4TextEncoder='qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors';
 const exampleDir=path.join(root,'examples');
@@ -136,25 +139,27 @@ function scheduleRelease(){
   releaseTimer.unref();
 }
 const evidence=new Map();
-const isComfy=s=>s.schedule===x2Schedule&&!nativeX2;
+const usesDwdB=s=>s.schedule===dwdSchedule&&dwdBackendFor(s,dwdWindowed)==='tela'&&longWindows(s.frames,s.steps).args.length>0;
+const trimVideo=s=>s.schedule===longSchedule||usesDwdB(s);
+const isComfy=s=>(s.schedule===x2Schedule&&!nativeX2)||(s.schedule===longSchedule&&longBackendFor(s)==='continuum');
 function attentionFor(shot){
   if(shot.schedule!==x2Schedule)return nativeAttentionPlan(shot);
   const [width,height]=x2WorkingSize(shot);
   return nativeAttentionPlan({...shot,width,height,spark:x2AttentionFor(shot)==='spark'});
 }
 function comfyModelConfig(s){
-  const dwd=s.schedule===dwdSchedule, custom=presetValues(s).weights??{};
+  const dwd=s.schedule===dwdSchedule, long=s.schedule===longSchedule, custom=presetValues(s).weights??{};
   const library=s.engineConfig?.modelRoot||models, worker=path.join(comfy.root,'models');
-  const entries=[['model','diffusion_models',dwd?models:worker,dwd?dwdModel:comfyWeights.model],
-    ['adapter','loras',dwd?models:worker,dwd?dwdAdapter:comfyWeights.adapter],
-    ['textEncoder','text_encoders',worker,comfyWeights.textEncoder],['encodeVae','vae',worker,comfyWeights.encodeVae]];
-  if(s.audio==='generate')entries.push(['audioVae','vae',worker,comfyWeights.audioVae]);
-  if(!dwd)entries.push(['decodeVae','vae',worker,comfyWeights.decodeVae]);
+  const entries=[['model','diffusion_models',long?library:dwd?models:worker,long?longModel:dwd?dwdModel:comfyWeights.model],
+    ['adapter','loras',long?library:dwd?models:worker,dwd||long?dwdAdapter:comfyWeights.adapter],
+    ['textEncoder','text_encoders',long?library:worker,long?longTextEncoder:comfyWeights.textEncoder],['encodeVae','vae',long?library:worker,long?longVideoVae:comfyWeights.encodeVae]];
+  if(s.audio==='generate'||long)entries.push(['audioVae','vae',long?library:worker,long?longAudioVae:comfyWeights.audioVae]);
+  if(!dwd)entries.push(['decodeVae','vae',long?library:worker,long?(custom.encodeVae||longVideoVae):comfyWeights.decodeVae]);
   const weights={adapterStrength:custom.adapterStrength??1},paths={},targets={};
   for(const [role,group,base,initial] of entries){
     const override=custom[role];
     const selectedBase=override?library:base;
-    const folder=group==='loras'&&(dwd||override)&&!(override&&path.isAbsolute(override))&&fs.statSync(path.join(selectedBase,'adapters',override||initial),{throwIfNoEntry:false})?.isFile()?'adapters':group;
+    const folder=group==='loras'&&(dwd||long||override)&&!(override&&path.isAbsolute(override))&&fs.statSync(path.join(selectedBase,'adapters',override||initial),{throwIfNoEntry:false})?.isFile()?'adapters':group;
     const file=weight(selectedBase,folder,override||initial);
     weights[role]=path.basename(file);
     (paths[group]??=[]).push(path.dirname(file));
@@ -166,8 +171,8 @@ function comfyModelConfig(s){
   }
   for(const group in paths)paths[group]=[...new Set(paths[group])];
   const customModels=entries.some(([role])=>Boolean(custom[role]));
-  if(!dwd&&!customModels)weights.decodeVae=comfyWeights.decodeVae;
-  return {modelPaths:dwd||customModels?paths:undefined,
+  if(!dwd&&!long&&!customModels)weights.decodeVae=comfyWeights.decodeVae;
+  return {modelPaths:dwd||long||customModels?paths:undefined,
     customWeights:{...weights,files:Object.fromEntries(Object.entries(targets).map(([k,{file}])=>[k,fs.realpathSync(file)]))}};
 }
 function validatePreset(s){
@@ -177,6 +182,12 @@ function validatePreset(s){
   if(x2&&(!number(p.minRawT,0,1)||!number(p.maxRawT,0,1)||p.minRawT>=p.maxRawT||!number(p.lastStepScale,.01,10)||!number(p.weights?.adapterStrength??1,-100,100)))fail('pi-Flowとアダプター強度を確認してください。');
   return p;
 }
+function checkpointInfo(file){
+  if(!file)return undefined;
+  const stat=fs.statSync(file,{throwIfNoEntry:false});
+  if(!stat?.isFile())return undefined;
+  return {file,bytes:stat.size};
+}
 function configuration(){
   const checkpoints=catalog('diffusion_models'), loras=catalog('loras');
   const sizes={};
@@ -184,7 +195,7 @@ function configuration(){
     for(const name of names)sizes[name]=fs.statSync(path.resolve(preferences.modelRoot||models,group,name)).size;
   }
   const example=assets.has(exampleAsset.id)&&fs.existsSync(examplePrompt)?{first:exampleAsset.id,prompt:fs.readFileSync(examplePrompt,'utf8').trim()}:undefined;
-  return {systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,nativeX2,x2Stream:nativeX2||comfy.configured,x2Weights:comfyWeights,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
+  return {dwdWindowed,systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,nativeX2,continuumConfigured:comfy.configured,x2Stream:nativeX2||comfy.configured,x2Weights:comfyWeights,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
 }
 function savePreferences(value){
   // Keep legacy library settings only for projects saved before each shot stored its library.
@@ -247,11 +258,11 @@ function runtimeFor(args){
 function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
   if (!['fl','ref','still'].includes(s.mode)) fail('生成モードを選んでください。');
   const library=s.engineConfig?.modelRoot||preferences.modelRoot||models;
-  const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule;
-  if((dwd||x2)&&s.mode!=='fl')fail('このスケジュールは動画用です。');
-  const preset=dwd||x2?validatePreset(s):null;
+  const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,long=s.schedule===longSchedule;
+  if((dwd||x2||long)&&s.mode!=='fl')fail('このスケジュールは動画用です。');
+  const preset=dwd||x2||long?validatePreset(s):null;
   const selected=preset?.weights??{};
-  const model=x2?selected.model||comfyWeights.model:dwd?selected.model||dwdNativeModel:s.model;
+  const model=x2?selected.model||comfyWeights.model:dwd?selected.model||dwdNativeModel:long?selected.model||longModel:s.model;
   if(!model)fail('使用モデルを選んでください。');
   const checkpoint=weight(library,'diffusion_models',model);
   if (typeof s.prompt!=='string'||!s.prompt.trim()) fail('プロンプトを入力してください。');
@@ -270,11 +281,22 @@ function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
   if(s.mode!=='still'&&s.audio==='forced'&&!videos.length) fail('ガイド音声を使うにはガイド動画が必要です。');
   let audio=s.mode==='still'?'none':s.audio;
   if(audio==='external'){const a=lookup(s.sound);if(a.kind!=='audio')fail('外部音声ファイルを選んでください。');audio=mediaPath(a);}
-  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',dwd||x2?'piflow':'euler','--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',s.budget,'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
+  const dwdB=usesDwdB(s);
+  const windows=(long&&longBackendFor(s)==='tela')||dwdB?longWindows(s.frames,s.steps):null;
+  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',dwd||x2||long?'piflow':'euler','--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(windows?.renderFrames??(s.mode==='still'?1:s.frames)),'--seed',String(s.seed),'--vram-budget',s.budget,'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
+  if(windows)args.push(...windows.args);
+  if(dwdB&&/int8/i.test(path.basename(checkpoint)))args.push('--quant','dit=int8');
+  if(dwdB&&s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
+  if(long){
+    if(!Number.isFinite(selected.adapterStrength??1))fail('LoRAの強度・適用方式を確認してください。');
+    args.push('--lora',adapterWeight(library,selected.adapter||dwdAdapter)+':'+(selected.adapterStrength??1)+':fold');
+    if(/int8/i.test(path.basename(checkpoint)))args.push('--quant','dit=int8');
+    if(s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
+  }
   if(s.attentionPrecision==='fp4')args.push('--quant','attn=fp4');
   if(!Number.isFinite(s.cfg??1))fail('CFGを確認してください。');
   if(x2)args.push('--lora',adapterWeight(library,selected.adapter||comfyWeights.adapter)+':'+(selected.adapterStrength??1)+':fold','--knots',x2Knots(s.steps,preset));
-  for(const l of (dwd||x2?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file)){
+  for(const l of (dwd||x2||long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file)){
     const strength=l.strength??1,method=l.method||'branch';
     if(!Number.isFinite(strength)||!['branch','fold','ref'].includes(method))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',weight(library,'loras',l.file)+':'+strength+':'+method);
@@ -305,7 +327,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
     if(s.mask){const a=lookup(s.mask);if(a.kind==='audio')fail('画像か動画のマスクを選んでください。');args.push('--ref-mask',mediaPath(a));}
   }else if(s.mode==='ref'&&s.mask)fail('参照マスクにはCodecまたはPCRGを選んでください。');
   if(s.mode==='fl'){
-    if(dwd||x2)args.push('--shift',preset.videoShift+'/'+preset.audioShift);
+    if(dwd||x2||long)args.push('--shift',preset.videoShift+'/'+preset.audioShift);
     else if(schedule!==flPikaSchedule&&schedule!=='beta57')args.push('--shift','6/3');
     for(const [key,flag] of [['first','--first-frame'],['last','--last-frame']]) if(s[key]) {
       const a=lookup(s[key]); if(a.kind!=='image') fail('開始・終了には画像を選んでください。');
@@ -317,6 +339,12 @@ function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
     args.push('--ref',prepared.refs?.get(a.id)??(mediaPath(a)+(a.kind==='image'&&mp?':'+mp+'mp':'')));
   }
   const components={...(s.engineConfig?.components??preferences.components)};
+  if(long){
+    components['text-encoder']=selected.textEncoder||longTextEncoder;
+    components['video-vae']=selected.encodeVae||longVideoVae;
+    components['video-vae-decode']=selected.decodeVae||components['video-vae'];
+    if(s.audio!=='none')components['audio-vae']=selected.audioVae||longAudioVae;
+  }
   if(dwd||x2){
     for(const [field,role] of [['textEncoder','text-encoder'],['encodeVae','video-vae'],['audioVae','audio-vae']]){
       if(selected[field])components[role]=selected[field];
@@ -349,15 +377,16 @@ function makeArgs(s,dir,prepared={},attentionPlan=attentionFor(s)) {
   return [...args,'--prompt','@'+path.join(dir,'prompt.txt'),'-o',path.join(dir,s.mode==='still'?'result.png':'result.mp4')];
 }
 function comfyInputs(s,prepared={}){
-  const dwd=s.schedule===dwdSchedule;
+  const dwd=s.schedule===dwdSchedule,long=s.schedule===longSchedule;
   if(s.mode!=='fl')fail('このスケジュールは動画用です。');
-  integer(s.steps,1,200,'ステップ数');
+  integer(s.steps,1,long?4096:200,'ステップ数');
+  if(long&&!continuumPlan(s.frames))fail('Continuum V3.9は30秒×16チャンクまでです。長い動画にはTelaを選んでください。');
   validatePreset(s);
-  if(!dwd&&!['spark','dense'].includes(x2AttentionFor(s)))fail('X2で使うAttentionを選んでください。');
+  if(!dwd&&!long&&!['spark','dense'].includes(x2AttentionFor(s)))fail('X2で使うAttentionを選んでください。');
   if(!comfy.configured)fail('ComfyUI環境を確認し、「Start Tela Studio.cmd」から起動してください。');
   if(typeof s.prompt!=='string'||!s.prompt.trim())fail('プロンプトを入力してください。');
   if(!['none','generate'].includes(s.audio))fail('音声は生成音声か音声なしを選んでください。');
-  const grid=dwd?32:x2Grid;
+  const grid=dwd||long?32:x2Grid;
   for(const n of [s.width,s.height])if(integer(n,grid,16384,'出力解像度')%grid)fail('生成幅と高さは'+grid+'の倍数で指定してください。');
   integer(s.frames,5,maxVideoFrames,'フレーム数');if((s.frames-5)%17)fail('フレーム数は5、22、39…から選んでください。');
   integer(s.seed,-1,2147483647,'シード');
@@ -366,8 +395,8 @@ function comfyInputs(s,prepared={}){
     if(a.kind!=='image')fail('開始・終了に画像を指定してください。');
     return prepared[key]?{file:prepared[key],mime:'image/png'}:{file:mediaPath(a),mime:mime[a.ext]};
   };
-  if(!s.first)fail('このpi-H3スケジュールには開始画像が必要です。');
-  return {first:mediaInput('first'),last:s.last?mediaInput('last'):null,...comfyModelConfig(s)};
+  if(!long&&!s.first)fail('このpi-H3スケジュールには開始画像が必要です。');
+  return {first:s.first?mediaInput('first'):null,last:s.last?mediaInput('last'):null,...comfyModelConfig(s)};
 }
 async function mediaDimensions(a,signal){
   const {stdout}=await exec('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height,sample_aspect_ratio:stream_side_data=rotation','-of','json',mediaPath(a)],{windowsHide:true,signal});
@@ -378,7 +407,7 @@ async function mediaDimensions(a,signal){
   const displayWidth=sarWidth>0&&sarHeight>0?Math.round(video.width*sarWidth/sarHeight):video.width;
   return Math.abs(rotation)%180===90?[video.height,displayWidth]:[displayWidth,video.height];
 }
-async function planSourceFrame(s){
+async function planSourceFrame(s,dimensionReads){
   if(s.mode==='still'){
     const frame=outputCanvas(s.width,s.height,32,false);
     return frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
@@ -389,9 +418,10 @@ async function planSourceFrame(s){
   if(!a){
     const frame=videoCanvas(s.width,s.height,grid);
     Object.assign(s,{width:frame.width,height:frame.height});
-    return frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
+    return trimVideo(s)||frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
   }
-  const [width,height]=await mediaDimensions(a);
+  if(!dimensionReads.has(a.id))dimensionReads.set(a.id,mediaDimensions(a));
+  const [width,height]=await dimensionReads.get(a.id);
   const frame=sourceVideoFrame(width,height,s.megapixels,grid);
   Object.assign(s,{width:frame.width,height:frame.height,aspect:{id:a.id,width,height}});
   return frame;
@@ -432,17 +462,21 @@ async function paddedInputs(s,frame,dir,signal,temporary){
 }
 async function finishSourceVideo(input,output,frame,s,signal){
   const {width,height,left,top}=frame;
+  const long=trimVideo(s);
+  const sar=long&&s.followRatio&&s.aspect?s.aspect.width*height/(s.aspect.height*width):1;
   if(input!==output){
     await exec('ffmpeg',['-nostdin','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?',
-      '-vf','crop='+width+':'+height+':'+left+':'+top+':exact=1,setsar=1',
+      '-vf','crop='+width+':'+height+':'+left+':'+top+':exact=1,setsar='+sar+':max=65535'+(long?',trim=end_frame='+s.frames+',setpts=PTS-STARTPTS':''),
+      ...(long?['-t',(s.frames/24).toFixed(6)]:[]),
       '-c:v','libx264','-crf',String(s.crf??16),'-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',output],
       {windowsHide:true,signal});
   }
   const {stdout}=await exec('ffprobe',['-v','error','-show_streams','-of','json',output],{windowsHide:true,signal});
   const streams=JSON.parse(stdout).streams;
   const video=streams.find(stream=>stream.codec_type==='video');
+  const [sarWidth,sarHeight]=String(video?.sample_aspect_ratio?.replace('N/A','1:1')||'1:1').split(':').map(Number);
   if(video?.width!==width||video.height!==height||Number(video.nb_frames)!==s.frames||
-    ![undefined,'N/A','1:1'].includes(video.sample_aspect_ratio))throw Error('生成動画の寸法またはフレーム数が設定と一致しません。');
+    !(Math.abs(sarWidth/sarHeight-sar)<.00005))throw Error('生成動画の寸法またはフレーム数が設定と一致しません。');
   if(s.audio!=='none'&&!streams.some(stream=>stream.codec_type==='audio'))throw Error('生成動画に音声がありません。');
 }
 function renderRequest(raw){
@@ -456,12 +490,13 @@ function renderRequest(raw){
 }
 async function enqueue(shots) {
   if(!Array.isArray(shots)||!shots.length) fail('ショットを追加してください。');
+  const dimensionReads=new Map();
   const batch=await Promise.all(shots.map(async raw=>{
     const s=renderRequest(raw);
     s.engineConfig=s.engineConfig?{modelRoot:directory(s.engineConfig.modelRoot),components:{...s.engineConfig.components}}:{modelRoot:preferences.modelRoot||models,components:{...preferences.components}};
     const id=randomUUID(),external=isComfy(s);
     const requestedSize={width:s.width,height:s.height};
-    const sourceFrame=await planSourceFrame(s);
+    const sourceFrame=await planSourceFrame(s,dimensionReads);
     if(external)comfyInputs(renderShot(s,sourceFrame));else makeArgs(renderShot(s,sourceFrame),jobDir(id));
     return {id,backend:external?'comfy':preferences.backend||'cli',created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry:s.mode==='still'?undefined:videoGeometry(s,sourceFrame),seedUsed:s.seed===-1?randomInt(2147483648):s.seed};
   }));
@@ -511,7 +546,7 @@ async function run(){
     for(const j of jobs.values()) if(j.state==='waiting'){
       const dir=jobDir(j.id),temporary=[]; let log,attentionPlan;
       const {sourceFrame}=j;
-      const padded=sourceFrame&&(sourceFrame.width!==sourceFrame.renderWidth||sourceFrame.height!==sourceFrame.renderHeight);
+      const padded=sourceFrame&&(trimVideo(j.shot)||sourceFrame.width!==sourceFrame.renderWidth||sourceFrame.height!==sourceFrame.renderHeight);
       try{
         j.state='running';j.started=Date.now(); jobSave(j);
         const joining=j.shot.mode==='sequence';
@@ -527,11 +562,18 @@ async function run(){
         const args=external?[]:joining?await joinArgs(j):makeArgs({...s,seed:j.seedUsed??s.seed},dir,prepared,attentionPlan);
         if(padded&&!external)args[args.length-1]=renderFile;
         const serving=!joining&&j.backend==='serve';
-        const hud=!external&&!joining&&!serving&&j.progress==='steps';
+        const hud=!external&&!joining&&!serving&&j.progress==='steps'&&!trimVideo(s);
         if(hud)args.splice(1,0,'--preview','on');
-        const runtime=!external&&s.schedule===x2Schedule?x2Exe:runtimeFor(args);
+        const dwdB=usesDwdB(s);
+        const runtime=dwdB?dwdWindowExe:!external&&s.schedule===x2Schedule?x2Exe:runtimeFor(args);
+        if(s.schedule===dwdSchedule){
+          j.continuation=dwdB?'tela':'none';
+          if(!dwdWindowed&&!s.presetSettings?.longBackend)j.continuationReason=dwdRuntimeHint;
+        }
         if(!joining&&!external)j.runtime=runtime;
         if(prepared?.refs.size)j.referenceFrames=[...prepared.refs.keys()].map(id=>({id,width:sourceFrame.renderWidth,height:sourceFrame.renderHeight}));
+        const checkpoint=args.indexOf('--checkpoint');
+        if(checkpoint!==-1)j.checkpointFile=checkpointInfo(args[checkpoint+1]);
         j.args=args;jobSave(j);
         if(j.state==='cancelled')continue;
         log=fs.openSync(path.join(dir,'render.log'),'a');
@@ -543,13 +585,15 @@ async function run(){
           try{
             await resident.stop();
             controller.signal.throwIfAborted();
-            const dwd=s.schedule===dwdSchedule;
-            const details=await comfy.render({id:j.id,shot:s,seed:j.seedUsed,...comfyInputs(s,prepared),file:pending,
+            const dwd=s.schedule===dwdSchedule,long=s.schedule===longSchedule;
+            const inputs=comfyInputs(s,prepared);
+            j.checkpointFile=checkpointInfo(inputs.customWeights.files.model);
+            const details=await comfy.render({id:j.id,shot:s,seed:j.seedUsed,...inputs,file:pending,
               signal:controller.signal,log:text=>fs.writeSync(log,text),onState:label=>{j.backendStage=label;}});
             const {stdout}=await exec('ffprobe',['-v','error','-show_streams','-of','json',pending],{windowsHide:true});
             const tracks=JSON.parse(stdout).streams;
             const video=tracks.find(t=>t.codec_type==='video');
-            if(!video||video.width!==s.width||video.height!==s.height||Number(video.nb_frames)!==j.shot.frames||video.r_frame_rate!=='24/1')
+            if(!video||video.width!==s.width||video.height!==s.height||(long?Number(video.nb_frames)<j.shot.frames:Number(video.nb_frames)!==j.shot.frames)||video.r_frame_rate!=='24/1')
               throw Error('ComfyUIの出力解像度・フレーム数が設定と一致しません。');
             if(j.shot.audio==='generate'&&!tracks.some(t=>t.codec_type==='audio'))throw Error('ComfyUIの出力に音声がありません。');
             controller.signal.throwIfAborted();
@@ -557,8 +601,8 @@ async function run(){
             const logText=fs.readFileSync(path.join(dir,'render.log'),'utf8');
             const attention=dwd?{solObserved:/BlockSparseAttention: sparse/i.test(logText),
               denseObserved:/BlockSparseAttention: dense/i.test(logText),kitchenFallback:/Attention backend .* is unavailable/i.test(logText)}
-              :x2AttentionResult(x2AttentionFor(j.shot),logText);
-            j.comfy={...details,attention,width:j.shot.width,height:j.shot.height,renderWidth:dwd?video.width:video.width/2,renderHeight:dwd?video.height:video.height/2,frames:Number(video.nb_frames),fps:24};
+              :long?null:x2AttentionResult(x2AttentionFor(j.shot),logText);
+            j.comfy={...details,attention,width:j.shot.width,height:j.shot.height,renderWidth:dwd||long?video.width:video.width/2,renderHeight:dwd||long?video.height:video.height/2,frames:long?j.shot.frames:Number(video.nb_frames),fps:24};
           }finally{
             if(!j.comfy||preferences.backend!=='serve')await comfy.stop();
             if(fs.existsSync(pending))fs.rmSync(pending);
@@ -604,6 +648,7 @@ async function run(){
         if(j.backend!=='comfy'&&j.shot.mode!=='sequence'){
           const report=logSample(j.id);
           j.observed=inspectRenderLog(report);
+          if(trimVideo(j.shot))j.continuationReport=[...new Set(report.split(/\r?\n/).filter(line=>/^(context_window|dwd_windowed) /.test(line)))].join('\n');
           if(j.state==='done')j.componentFiles=snapshotLoggedComponents(j.resident?.componentFiles??j.componentFiles,report);
           if(j.resident){
             j.observed.model||=j.resident.model;j.observed.lora||=j.resident.lora;
@@ -656,10 +701,11 @@ function summary(j){
   }
   const s=j.shot;
   const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,oldComfy=j.backend==='comfy';
-  const weights=dwd||x2?presetValues(s).weights??{}:{};
-  const model=oldComfy?j.comfy?.weights.model??weights.model??(dwd?dwdModel:comfyWeights.model):dwd?weights.model||dwdNativeModel:x2?weights.model||comfyWeights.model:s.model;
-  const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd?dwdAdapter:comfyWeights.adapter):dwd?weights.adapter||s.engineConfig?.components?.['dwd-adapter']||dwdAdapter:x2?weights.adapter||comfyWeights.adapter:s.lora;
-  return {id:j.id,backend:j.backend||'cli',backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
+  const long=s.schedule===longSchedule, weights=dwd||x2||long?presetValues(s).weights??{}:{};
+  const model=oldComfy?j.comfy?.weights.model??weights.model??(dwd?dwdModel:long?longModel:comfyWeights.model):dwd?weights.model||dwdNativeModel:x2?weights.model||comfyWeights.model:long?weights.model||longModel:s.model;
+  const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd||long?dwdAdapter:comfyWeights.adapter):dwd?weights.adapter||s.engineConfig?.components?.['dwd-adapter']||dwdAdapter:x2?weights.adapter||comfyWeights.adapter:long?weights.adapter||dwdAdapter:s.lora;
+  const continuation=long?longLabel(longBackendFor(s)):dwd?longLabel(j.continuation??'none'):undefined;
+  return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
 }
 const server=http.createServer(async(req,res)=>{
   const reply=obj=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(obj));};
@@ -675,9 +721,24 @@ const server=http.createServer(async(req,res)=>{
       return reply({...residency(),gpu,idleMinutes:preferences.idleMinutes||0});
     }
     if(post&&p==='/api/resident/free')return reply(await freeResident('manual'));
-    if(post&&p==='/api/pick'){const {kind,start}=await jsonBody(req);return reply({path:await pick(kind,start)});}
-    if(post&&p==='/api/check-weight'){const data=await jsonBody(req);if(!path.isAbsolute(data.path||''))fail('絶対パスを指定してください。');return reply({path:weight(models,'',data.path)});}
-    if(post&&p==='/api/scan'){const {folder}=await jsonBody(req);const dir=directory(folder);return reply(Object.fromEntries(['diffusion_models','loras','text_encoders','vae','adapters'].map(g=>[g,scan(dir,g)])));}
+    if(post&&p==='/api/pick'){
+      const {kind,start}=await jsonBody(req),file=await pick(kind,start);
+      return reply({path:file,bytes:kind==='model'?checkpointInfo(file)?.bytes:undefined});
+    }
+    if(post&&p==='/api/check-weight'){
+      const data=await jsonBody(req);if(!path.isAbsolute(data.path||''))fail('絶対パスを指定してください。');
+      const file=weight(models,'',data.path);
+      return reply({path:file,bytes:checkpointInfo(file)?.bytes});
+    }
+    if(post&&p==='/api/scan'){
+      const {folder}=await jsonBody(req),dir=directory(folder);
+      const sizes={},groups={};
+      for(const group of ['diffusion_models','loras','text_encoders','vae','adapters']){
+        sizes[group]=Object.create(null);
+        groups[group]=scan(dir,group,sizes[group]);
+      }
+      return reply({...groups,sizes});
+    }
     if(post&&p==='/api/open-output'){await reveal(preferences.exportDir||outputs);return reply({ok:true});}
     if(post&&p==='/api/settings')return reply(savePreferences(await jsonBody(req)));
     if(!post&&p==='/api/doctor'){
@@ -720,7 +781,7 @@ const server=http.createServer(async(req,res)=>{
       if(post&&action==='cancel'&&['running','waiting'].includes(j.state)){j.state='cancelled';if(current?.id===id)current.cancel();jobSave(j);return reply({ok:true});}
     }
     const files={'/':['index.html','text/html; charset=utf-8'],'/ui.js':['ui.js','text/javascript; charset=utf-8'],'/studio.css':['studio.css','text/css'],'/ez.css':['ez.css','text/css']};
-    for(const f of ['timeline.js','editor.js','resolution.js','x2.js','dwd.js','presets.js','duration.js','locale.js','en.js','video-comparison.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
+    for(const f of ['timeline.js','editor.js','resolution.js','x2.js','dwd.js','continuation.js','presets.js','duration.js','locale.js','en.js','video-comparison.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
     if(!post&&Object.hasOwn(files,p)){const [f,t]=files[p];return serveFile(req,res,path.join(studio,f),t);}
     fail('見つかりません。',404);
   }catch(e){if(!res.headersSent){res.statusCode=e.status||500;reply({error:e.message});}else res.destroy();}

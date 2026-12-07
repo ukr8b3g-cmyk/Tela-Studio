@@ -1,5 +1,6 @@
 import {dwdSchedule,dwdSteps} from './dwd.js';
 import {x2Schedule,x2Steps} from './x2.js';
+import {longSchedule} from './continuation.js';
 
 export const flPikaSchedule='flPika6';
 export const refPikaSchedule='refPika6';
@@ -10,6 +11,7 @@ export const presets={
   [refPikaSchedule]:{label:'Ref2VA · Pika 6ステップ',mode:'ref',steps:6,sampler:'euler',videoShift:12,audioShift:3,
     model:'minimax-h3-ref2va-nvfp4.safetensors',int4Model:'minimax-h3-ref2va-int4.safetensors',lora:'pika_h3_flex_ref2va_v1_bf16.safetensors'},
   [x2Schedule]:{label:'piFlow X2-Stream',steps:x2Steps,sampler:'euler',videoShift:12,audioShift:3,minRawT:0,maxRawT:.93,lastStepScale:.6},
+  [longSchedule]:{label:'pi-H3 1.5 · 長尺',steps:4,sampler:'euler',videoShift:12,audioShift:3,longBackend:'tela'},
   [dwdSchedule]:{label:'pi-H3 DWD 1.5',steps:dwdSteps,sampler:'piflow',videoShift:12,audioShift:3}
 };
 
@@ -25,7 +27,7 @@ export function applyPreset(shot,id){
   else {
     if(!['generate','none'].includes(shot.audio))shot.audio='generate';
     if(id===x2Schedule)shot.x2Attention='spark';
-    if(id===dwdSchedule)shot.spark=false;
+    if(id===dwdSchedule||id===longSchedule)shot.spark=false;
   }
 }
 

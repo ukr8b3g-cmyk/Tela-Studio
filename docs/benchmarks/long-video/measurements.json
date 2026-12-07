@@ -1,0 +1,254 @@
+{
+  "date": "2026-12-07",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti 16 GB",
+    "driver": "616.92",
+    "cpu": "AMD Ryzen 9 3900X",
+    "ramGiB": 64,
+    "os": "Windows 11 Pro 26H2 (26300.9974)"
+  },
+  "engines": {
+    "telaB": "Tela v0.4.38",
+    "telaBX2": "Tela v0.4.38 X2 build",
+    "v39": "H3 Continuum 3.10.4 / ComfyUI 0.47.0"
+  },
+  "source": {
+    "width": 880,
+    "height": 1184,
+    "sha256": "55524B43861F1F64F96B73DD5800A6CC0033D826A6F99212BA10599C3CECEDEF",
+    "baseSeed": 42,
+    "prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] A single continuous, beautifully drawn 2D anime shot on the red bridge at the same moonlit autumn festival as the opening image. Keep the same fox-eared woman, auburn hair, blue haori, gentle amber eyes, river, moon, and warm lanterns. The camera holds the opening composition at eye level. She watches the maple leaf poised above her hand. A slow breeze takes it from her fingertips. Her eyes and head follow the same leaf as it drifts toward the river; a few strands of her hair and her sleeve sway. As the leaf passes over the railing and comes to rest on the softly rippling water, she lowers her hand and smiles quietly. Keep her face, hand, tail, railing and background geometry consistent. Lantern reflections drift with the water. The sequence stays on the bridge under the same light, with one uninterrupted motion and closed-mouth expressions.\n\noverall_soundscape: A very quiet river and faint autumn breeze under the music. The animation has no audible voices, words, singing or vocal samples.\n\nnon_diegetic_music: One very chill instrumental lo-fi hip-hop groove at roughly 82 BPM for the entire clip. Warm electric piano plays a soft repeating chord pattern over a mellow bass and a dusty, laid-back kick and snare. The groove is already playing at the first frame. Let the same beat, tone and melody continue smoothly through the full scene. Keep the arrangement sparse and the level steady, with no cuts, breaks, drops or restarts."
+  },
+  "output": {
+    "width": 660,
+    "height": 888,
+    "aspectRatio": "55:74",
+    "frames": 362,
+    "fps": 24,
+    "chunks": 3,
+    "audio": "generated lo-fi hip-hop with river ambience"
+  },
+  "timings": "One first run and one warm run for each engine. Timings exclude worker startup and the assembly of the comparison demo. VRAM is a GPU-wide peak sampled every ~150 ms.",
+  "models": [
+    {
+      "filename": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "bytes": 20970379616
+    },
+    {
+      "filename": "PRISM_DMAD_PDMD_int8.safetensors",
+      "bytes": 20284678584
+    },
+    {
+      "filename": "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors",
+      "bytes": 2192176240
+    },
+    {
+      "filename": "pi_h3_2step_adapter.safetensors",
+      "bytes": 503383808
+    },
+    {
+      "filename": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "bytes": 15687142551
+    },
+    {
+      "filename": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "bytes": 3171670912
+    },
+    {
+      "filename": "MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors",
+      "bytes": 2834835436
+    },
+    {
+      "filename": "minimax_h3_audio_vae_fp32.safetensors",
+      "bytes": 605254808
+    }
+  ],
+  "comparisons": {
+    "fl2va": {
+      "steps": 4,
+      "latentInput": [
+        672,
+        896
+      ],
+      "decodedSize": [
+        672,
+        896
+      ],
+      "telaB": {
+        "first": {
+          "seconds": 236.71,
+          "approximate": false,
+          "peakMiB": 15803,
+          "samples": 1530
+        },
+        "warm": {
+          "seconds": 213.4,
+          "approximate": true,
+          "peakMiB": 15626,
+          "samples": 1355
+        },
+        "joins": [
+          {
+            "frame": 119,
+            "sec": 4.958333333333333,
+            "lumaAt": 2.3878787878787877,
+            "lumaLocalMedian": 2.3778050778050774,
+            "highestLumaChangeInSpan": 2.654408954408954,
+            "peakFrame": 124,
+            "motionRatio": 1.0042365583990631,
+            "rmsBeforeDbfs": -8.95,
+            "rmsAfterDbfs": -9.17,
+            "quietBelowMinus50DbfsMs": 0
+          },
+          {
+            "frame": 238,
+            "sec": 9.916666666666666,
+            "lumaAt": 1.2814905814905815,
+            "lumaLocalMedian": 1.136104286104286,
+            "highestLumaChangeInSpan": 1.8475020475020476,
+            "peakFrame": 243,
+            "motionRatio": 1.127969146111425,
+            "rmsBeforeDbfs": -8.79,
+            "rmsAfterDbfs": -8.53,
+            "quietBelowMinus50DbfsMs": 0
+          }
+        ]
+      },
+      "continuumV39": {
+        "first": {
+          "seconds": 323.93,
+          "peakMiB": 15760,
+          "samples": 2070
+        },
+        "warm": {
+          "seconds": 284.72,
+          "peakMiB": 15627,
+          "samples": 1826
+        },
+        "joins": [
+          {
+            "frame": 124,
+            "sec": 5.166666666666667,
+            "lumaAt": 3.7593775593775596,
+            "lumaLocalMedian": 2.1620256620256617,
+            "highestLumaChangeInSpan": 3.7593775593775596,
+            "peakFrame": 124,
+            "motionRatio": 1.7388218953216747,
+            "rmsBeforeDbfs": -14.72,
+            "rmsAfterDbfs": -13.93,
+            "quietBelowMinus50DbfsMs": 0
+          },
+          {
+            "frame": 243,
+            "sec": 10.125,
+            "lumaAt": 2.9254436254436254,
+            "lumaLocalMedian": 1.291946491946492,
+            "highestLumaChangeInSpan": 2.9254436254436254,
+            "peakFrame": 243,
+            "motionRatio": 2.2643690305130586,
+            "rmsBeforeDbfs": -15.06,
+            "rmsAfterDbfs": -12.11,
+            "quietBelowMinus50DbfsMs": 0
+          }
+        ]
+      },
+      "comparisonFile": "fl2va-ab.mp4"
+    },
+    "x2": {
+      "steps": 2,
+      "latentInput": [
+        352,
+        448
+      ],
+      "decodedSize": [
+        704,
+        896
+      ],
+      "telaB": {
+        "first": {
+          "seconds": 57.77,
+          "approximate": false,
+          "peakMiB": 15716,
+          "samples": 391
+        },
+        "warm": {
+          "seconds": 34.32,
+          "approximate": false,
+          "peakMiB": 15619,
+          "samples": 225
+        },
+        "joins": [
+          {
+            "frame": 119,
+            "sec": 4.958333333333333,
+            "lumaAt": 3.1316134316134314,
+            "lumaLocalMedian": 1.6908954408954409,
+            "highestLumaChangeInSpan": 6.304886704886705,
+            "peakFrame": 141,
+            "motionRatio": 1.8520443995963671,
+            "rmsBeforeDbfs": -8.89,
+            "rmsAfterDbfs": -8.56,
+            "quietBelowMinus50DbfsMs": 0
+          },
+          {
+            "frame": 238,
+            "sec": 9.916666666666666,
+            "lumaAt": 4.017007917007917,
+            "lumaLocalMedian": 2.135844935844936,
+            "highestLumaChangeInSpan": 6.385722085722086,
+            "peakFrame": 260,
+            "motionRatio": 1.8807582187228387,
+            "rmsBeforeDbfs": -6.56,
+            "rmsAfterDbfs": -9.79,
+            "quietBelowMinus50DbfsMs": 0
+          }
+        ]
+      },
+      "continuumV39": {
+        "first": {
+          "seconds": 76.32,
+          "peakMiB": 15526,
+          "samples": 490
+        },
+        "warm": {
+          "seconds": 40.69,
+          "peakMiB": 15395,
+          "samples": 262
+        },
+        "joins": [
+          {
+            "frame": 124,
+            "sec": 5.166666666666667,
+            "lumaAt": 6.087660387660388,
+            "lumaLocalMedian": 2.0914823914823915,
+            "highestLumaChangeInSpan": 6.087660387660388,
+            "peakFrame": 124,
+            "motionRatio": 2.91069167613006,
+            "rmsBeforeDbfs": -13.07,
+            "rmsAfterDbfs": -13.92,
+            "quietBelowMinus50DbfsMs": 0
+          },
+          {
+            "frame": 243,
+            "sec": 10.125,
+            "lumaAt": 13.807152607152608,
+            "lumaLocalMedian": 3.191987441987442,
+            "highestLumaChangeInSpan": 13.807152607152608,
+            "peakFrame": 243,
+            "motionRatio": 4.32556608009579,
+            "rmsBeforeDbfs": -19.14,
+            "rmsAfterDbfs": -13.05,
+            "quietBelowMinus50DbfsMs": 0
+          }
+        ]
+      },
+      "comparisonFile": "x2-ab.mp4"
+    }
+  },
+  "dwd": {
+    "checkpoint": "PRISM_DMAD_PDMD_int8.safetensors",
+    "steps": 4,
+    "telaB": "The v0.4.38 renderer rejects --dwd-adapter with multiple context windows.",
+    "v39": "DWD Decode could not locate DWD pixels for the Continuum sampler output."
+  }
+}

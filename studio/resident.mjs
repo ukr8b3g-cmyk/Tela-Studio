@@ -28,6 +28,7 @@ export function servePlan(args, shot){
       case '--video-vae': case '--video-vae-decode': case '--image-vae': case '--audio-vae': case '--dwd-adapter': case '--tokenizer':
       case '--vram-budget': case '--sampler': case '--spark': case '--quant':
       case '--ref-tokens': case '--knots': case '--shift':
+      case '--window-frames': case '--window-overlap': case '--window-rope': case '--window-blend':
         options.push(key,value); break;
       default: throw Error('常駐方式で未対応の引数 '+key);
     }

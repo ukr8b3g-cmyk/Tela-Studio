@@ -5,6 +5,7 @@ import {createHistoryComparison} from './video-comparison.js';
 import {editHistory,projectFiles} from './editor.js';
 import {dimensions,sourceVideoFrame,outputCanvas,videoGrid,videoAspectSource,videoGeometry} from './resolution.js';
 import {dwdSchedule,dwdNativeModel,dwdAdapter} from './dwd.js';
+import {longSchedule,longModel,longVideoVae,longAudioVae,longTextEncoder,longBackendFor,dwdBackendFor,dwdRuntimeHint,dwdContinuumHint} from './continuation.js';
 import {presets,presetValues,applyPreset,flPikaSchedule,refPikaSchedule} from './presets.js';
 import {migrateX2Shot,x2Grid,x2Schedule,x2AttentionFor,x2AttentionLabels} from './x2.js';
 const $=id=>document.getElementById(id);
@@ -42,7 +43,7 @@ function newShot(n,source=null,mode='fl'){
     for(const key of ['model','lora','strength','method','extraLoras','steps','schedule','x2Attention','attentionPrecision','presetSettings']){
       if(source[key]!==undefined)shot[key]=structuredClone(source[key]);
     }
-    if(shot.schedule===dwdSchedule)shot.spark=source.spark??false;
+    if(shot.schedule===dwdSchedule||shot.schedule===longSchedule)shot.spark=source.spark??false;
   }
   return shot;
 }
@@ -276,22 +277,61 @@ function drawEditor(){
   $('audioLabel').hidden=$('durationLabel').hidden=s.mode==='still';fillSizes();fillDuration();drawSlots();drawTimeline();drawAssets();drawHistory();
 }
 const baseName=name=>String(name||'').split(/[\\/]/).pop().replace(/\.safetensors$/i,'');
+const checkpointNames=new Map([
+  ['minimax_h3_fl2va_pruned_int8_convrot','Comfy-Org FL2VA INT8 ConvRot'],
+  ['minimax_h3_ref2va_pruned_int8_convrot','Comfy-Org Ref2VA INT8 ConvRot'],
+  ['minimax_h3_image_pruned_int8_convrot','Comfy-Org H3 Image INT8 ConvRot'],
+  ['prism_dmad_pdmd_int8','OliviaRossi PRISM DMAD＋PDMD INT8'],
+  ['minimax-h3-fl2va-nvfp4','Sfumato FL2VA NVFP4'],
+  ['minimax-h3-ref2va-nvfp4','Sfumato Ref2VA NVFP4'],
+  ['minimax-h3-image-nvfp4','Sfumato H3 Image NVFP4'],
+  ['minimax-h3-fl2va-int4','Sfumato FL2VA INT4 W4A8'],
+  ['minimax-h3-ref2va-int4','Sfumato Ref2VA INT4 W4A8'],
+  ['minimax-h3-image-int4','Sfumato H3 Image INT4 W4A8']
+]);
+const pickedSizes=new Map();
+const isAbsoluteFile=file=>/^(?:[a-z]:|[\\/])/i.test(file||'');
+function fileSize(bytes){
+  if(!Number.isFinite(bytes)||bytes<=0)return '';
+  return bytes>=1e9?(bytes/1e9).toFixed(2)+' GB':(bytes/1e6).toFixed(2)+' MB';
+}
+function weightLabel(file,bytes,fallback=baseName(file)){
+  const label=checkpointNames.get(baseName(file).toLowerCase())??fallback;
+  const size=fileSize(bytes);
+  return size?label+' · '+size:label;
+}
+function savedCheckpoint(box,label,file,snapshot){
+  if(!file)return line(box,label);
+  const size=snapshot?.bytes;
+  const exact=snapshot?.file||file;
+  const name=weightLabel(file,size);
+  line(box,label,checkpointNames.has(baseName(file).toLowerCase())||size?name+' — '+exact:exact);
+}
 const matchesPresetLora=(file,preset)=>Boolean(file&&preset?.lora&&baseName(file)===baseName(preset.lora));
-function modelOptions(select,names,value,empty){
+function modelOptions(select,names,value,empty,sizes){
+  if(isAbsoluteFile(value)&&!pickedSizes.has(value)){
+    pickedSizes.set(value,undefined);
+    const owner=active();
+    api('/api/check-weight',{path:value}).then(({bytes})=>{
+      pickedSizes.set(value,bytes);
+      if(active()===owner){drawWeights(owner);drawExternalWeights(owner);}
+    }).catch(()=>{});
+  }
   select.replaceChildren();select.classList.add('weightSelect');
   opt(select,'',empty||tr('モデルを選択'));
   for(const name of new Set([...names,...(value?[value]:[])])){
-    const label=names.includes(name)?name.replace(/\.safetensors$/i,''):baseName(name);
+    const label=weightLabel(name,sizes?.[name]??pickedSizes.get(name),names.includes(name)?name.replace(/\.safetensors$/i,''):baseName(name));
     const notInLibrary=!names.includes(name)&&!/^(?:[a-z]:|[\\/])/i.test(name);
     opt(select,name,notInLibrary?tr('未配置 · ')+label:label);select.lastElementChild.title=name;
   }
   opt(select,'@file',tr('ファイルを開く…'));opt(select,'@browse',tr('パスを入力…'));select.value=value||'';select.dataset.previous=select.value;select.title=select.value;
 }
 function showModel(){
-  const s=active(),external=[x2Schedule,dwdSchedule].includes(s.schedule);
+  const s=active(),external=[x2Schedule,dwdSchedule,longSchedule].includes(s.schedule);
   $('telaModelFields').hidden=external;$('externalModelFields').hidden=!external;
-  const file=external?(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdNativeModel:cfg.x2Weights.model)):s.model;
-  $('modelBrief').textContent=baseName(file)||tr('モデルを選択');
+  const file=external?(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdNativeModel:s.schedule===longSchedule?longModel:cfg.x2Weights.model)):s.model;
+  const bytes=catalogs.get(s.engineConfig.modelRoot)?.sizes?.diffusion_models?.[file]??pickedSizes.get(file);
+  $('modelBrief').textContent=file?weightLabel(file,bytes):tr('モデルを選択');
   $('modelBrief').title=file||'';
 }
 const dimensionsCache=new Map();
@@ -374,7 +414,10 @@ async function takeDetails(j){
   const d=await api('/jobs/'+j.id+'/details'),box=$('takeInfo'),s=d.shot;
   box.replaceChildren();box.append(el('h3','',runName(j)));
   if(j.mode!=='sequence'){
-    line(box,tr('保存先'),d.exported||cfg.paths.outputs+' / '+j.id);if(d.exportError)line(box,tr('追加保存エラー'),message(d.exportError));box.append(button(tr('保存先を開く'),guarded(()=>api('/jobs/'+j.id+'/folder',{}))));line(box,tr('生成方式'),d.backend==='comfy'?(d.shot.schedule===dwdSchedule?'pi-H3 DWD 1.5':'piFlow X2-Stream'):d.backend==='serve'?tr('モデルを常駐（tela serve）'):tr('ショットごとに起動'));
+    line(box,tr('保存先'),d.exported||cfg.paths.outputs+' / '+j.id);if(d.exportError)line(box,tr('追加保存エラー'),message(d.exportError));box.append(button(tr('保存先を開く'),guarded(()=>api('/jobs/'+j.id+'/folder',{}))));line(box,tr('生成方式'),d.backend==='comfy'?(d.continuation|| (d.shot.schedule===dwdSchedule?'pi-H3 DWD 1.5':'piFlow X2-Stream')):d.backend==='serve'?tr('モデルを常駐（tela serve）'):tr('ショットごとに起動'));
+    if(d.continuation)line(box,tr('長尺方式'),tr(d.continuation));
+    if(d.continuationReason)line(box,tr('長尺方式'),tr(d.continuationReason));
+    if(d.continuationReport)line(box,tr('チャンクの実行記録'),d.continuationReport);
     if(d.residency)line(box,tr('常駐エンジン'),d.residency.reloaded?tr('VRAM解放後に再読み込み'):d.residency.reused?tr('起動済みのモデルを再利用'):tr('初回起動 ')+(d.residency.startupMs/1000).toFixed(1)+tr(' 秒'));
     if(d.backend==='comfy'){
       const record=d.comfy;
@@ -393,7 +436,7 @@ async function takeDetails(j){
         line(box,tr('実行ワークフロー'),tr(record.workflow));
         if(record.reused!==undefined)line(box,tr('常駐プロセス'),record.reused?tr('ComfyUIを再利用'):tr('ComfyUIを初回起動'));
         const weights=record.weights;
-        line(box,tr('生成モデル'),weights.model);
+        savedCheckpoint(box,tr('生成モデル'),weights.model,d.checkpointFile);
         if(record.profile){
           line(box,tr('pi-H3バージョン'),record.profile.version);
           if(s.schedule===x2Schedule&&record.profile.sampler){
@@ -407,16 +450,18 @@ async function takeDetails(j){
         line(box,tr('テキストエンコーダー'),weights.textEncoder);
         line(box,tr('動画VAE（エンコード）'),weights.encodeVae);
         if(s.schedule===dwdSchedule)line(box,tr('動画デコード'),record.profile.decoder);
-        else line(box,tr('動画VAE（X2デコード）'),weights.decodeVae);
+        else line(box,tr(s.schedule===longSchedule?'動画VAE（デコード）':'動画VAE（X2デコード）'),weights.decodeVae);
+        if(record.continuationReport){const details=el('details'),title=el('summary','',tr('チャンクの実行記録'));
+          details.append(title,el('pre','',record.continuationReport));box.append(details);}
         if(weights.audioVae)line(box,tr('音声VAE'),weights.audioVae);
         line(box,tr('生成解像度'),(record.renderWidth??(s.schedule===x2Schedule?s.width/2:s.width))+' × '+(record.renderHeight??(s.schedule===x2Schedule?s.height/2:s.height)));
         line(box,tr('出力解像度'),record.width+' × '+record.height+' · '+record.frames+' f');
       }
     }else{
-    const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule;
-    line(box,tr('モデルフォルダー'),s.engineConfig?.modelRoot);line(box,tr('指定モデル'),dwd||x2?d.model:s.model);
-    if(!dwd&&!x2){for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));}
-    if(x2)line(box,tr('pi-H3アダプター'),d.lora+' × '+(presetValues(s).weights?.adapterStrength??1));
+    const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,long=s.schedule===longSchedule;
+    line(box,tr('モデルフォルダー'),s.engineConfig?.modelRoot);savedCheckpoint(box,tr('指定モデル'),dwd||x2||long?d.model:s.model,d.checkpointFile);
+    if(!dwd&&!x2&&!long){for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));}
+    if(x2||long)line(box,tr('pi-H3アダプター'),d.lora+' × '+(presetValues(s).weights?.adapterStrength??1));
     for(const [key,label] of Object.entries({...componentLabels(),tokenizer:tr('トークナイザー')})){
       const choice=s.engineConfig?.components?.[key];
       if(key!=='dwd-adapter'||dwd||choice)componentLine(box,label,d.componentHistory?.[key],choice,!!s.engineConfig);
@@ -558,14 +603,14 @@ function fileButton(select){
   return button(tr('参照…'),()=>fileAction(select,'@file'),tr('ファイルを開く…'));
 }
 function drawLoras(s){
-  const list=$('loraList'),rows=loraRows(s),names=catalogs.get(s.engineConfig.modelRoot)?.loras||[];
+  const list=$('loraList'),rows=loraRows(s),catalog=catalogs.get(s.engineConfig.modelRoot),names=catalog?.loras||[];
   list.replaceChildren();
   if(!rows.length)list.append(el('small','',tr('LoRAなし')));
   for(const [index,lora] of rows.entries()){
     const row=el('div','loraItem'),fileField=el('label','',tr('LoRA')+' '+(index+1)),path=el('span','weightFile');
     const select=el('select'),strength=el('input'),method=el('select'),controls=el('div','loraControls');
     select.dataset.weightKind='lora';
-    modelOptions(select,names,lora.file,tr('LoRAを選択'));
+    modelOptions(select,names,lora.file,tr('LoRAを選択'),catalog?.sizes?.loras);
     strength.type='number';strength.step='any';strength.value=lora.strength??1;
     for(const [value,label] of [['branch','追加適用（branch）'],['fold','重みに統合（fold）'],['ref','参照専用（ref）']])opt(method,value,tr(label));
     method.value=lora.method||'branch';
@@ -650,11 +695,11 @@ function drawWeights(s){
   if(!catalogs.has(root))scanLibrary(root).then(()=>{
     if(active().engineConfig.modelRoot===root){drawWeights(active());drawAdvanced();}
   }).catch(e=>{if(active().engineConfig.modelRoot===root)notice(e.message,true);});
-  modelOptions($('model'),groups.diffusion_models,s.model);
+  modelOptions($('model'),groups.diffusion_models,s.model,undefined,groups.sizes?.diffusion_models);
   drawLoras(s);
   for(const key of Object.keys(componentLabels())){
     const group=key==='text-encoder'?'text_encoders':key==='dwd-adapter'?'adapters':'vae';
-    modelOptions($('comp-'+key),groups[group]||[],s.engineConfig.components?.[key],key==='dwd-adapter'?tr('指定なし'):tr('自動（生成時に確定）'));
+    modelOptions($('comp-'+key),groups[group]||[],s.engineConfig.components?.[key],key==='dwd-adapter'?tr('指定なし'):tr('自動（生成時に確定）'),groups.sizes?.[group]);
   }
   showModel();refreshRecordedWeights(s);
 }
@@ -733,7 +778,7 @@ function collectLibrarySettings(p){
 function drawPresetEditor(s){
   const box=$('presetParameters'),choice=$('presetChoice');
   const choices=Object.entries(presets).filter(([id])=>s.mode!=='still'&&
-    (presets[id].mode||s.mode==='fl'&&(id===dwdSchedule||id===x2Schedule&&cfg.x2Stream)));
+    (presets[id].mode||s.mode==='fl'&&(id===longSchedule||id===dwdSchedule||id===x2Schedule&&cfg.x2Stream)));
   const selected=choice.value;
   choice.replaceChildren();opt(choice,'',tr('プリセットを選択'));
   const standard=el('optgroup');standard.label=tr('Tela標準');
@@ -744,7 +789,7 @@ function drawPresetEditor(s){
   if(standard.children.length)choice.insertBefore(standard,choice.children[1]||null);
   choice.value=choices.some(([id])=>id===selected)?selected:choices.some(([id])=>id===s.schedule)?s.schedule:'';
   $('applyPreset').disabled=!choice.value;
-  const p=presetValues(s),co=s.schedule===x2Schedule,dwd=s.schedule===dwdSchedule;
+  const p=presetValues(s),co=s.schedule===x2Schedule,dwd=s.schedule===dwdSchedule,long=s.schedule===longSchedule;
   box.hidden=!presets[s.schedule];if(box.hidden){drawExternalWeights(s);return;}
   const row=$('presetParametersBody');row.replaceChildren();
   function field(label,key,value,write,options){
@@ -757,26 +802,26 @@ function drawPresetEditor(s){
     wrap.append(input);row.append(wrap);
   }
   const set=(key,value)=>{(s.presetSettings??={})[key]=value;};
-  if(!dwd)field(tr('サンプラー'),'sampler',p.sampler,v=>set('sampler',v),co&&cfg.nativeX2?[['euler','Euler']]:[['euler','Euler'],co?['heun','Heun']:['lcm','LCM']]);
+  if(!dwd&&!long)field(tr('サンプラー'),'sampler',p.sampler,v=>set('sampler',v),co&&cfg.nativeX2?[['euler','Euler']]:[['euler','Euler'],co?['heun','Heun']:['lcm','LCM']]);
   for(const [key,label] of [['videoShift',tr('映像Shift')],['audioShift',tr('音声Shift')],...(co?[['minRawT',tr('開始 raw t')],['maxRawT',tr('最大 raw t')],['lastStepScale',tr('最終ステップ倍率')]]:[])]){
     field(label,key,p[key],v=>set(key,v));
   }
   drawExternalWeights(s);
 }
 function drawExternalWeights(s){
-  const dwd=s.schedule===dwdSchedule, row=$('externalModelFields');
+  const dwd=s.schedule===dwdSchedule,long=s.schedule===longSchedule, row=$('externalModelFields');
   row.replaceChildren();
-  if(!dwd&&s.schedule!==x2Schedule)return;
+  if(!dwd&&!long&&s.schedule!==x2Schedule)return;
   const groups=catalogs.get(s.engineConfig.modelRoot)||emptyCatalog,p=presetValues(s);
   const current=p.weights??{}, initial=cfg.x2Weights, components=s.engineConfig.components??{};
   const usesTela=dwd||cfg.nativeX2;
   const choices=[
-    ['model',tr('使用モデル'),groups.diffusion_models,dwd?dwdNativeModel:initial.model],
-    ['adapter',tr('pi-H3アダプター'),[...groups.adapters,...groups.loras],dwd?components['dwd-adapter']||dwdAdapter:initial.adapter],
-    ['textEncoder',tr('テキストエンコーダー'),groups.text_encoders,usesTela?components['text-encoder']:initial.textEncoder],
-    ['encodeVae',tr('動画VAE（エンコード）'),groups.vae,usesTela?components['video-vae']:initial.encodeVae],
-    ...(!dwd?[['decodeVae',tr('動画VAE（X2デコード）'),groups.vae,initial.decodeVae]]:[]),
-    ['audioVae',tr('音声VAE'),groups.vae,usesTela?components['audio-vae']:initial.audioVae]
+    ['model',tr('使用モデル'),groups.diffusion_models,dwd?dwdNativeModel:long?longModel:initial.model],
+    ['adapter',tr('pi-H3アダプター'),[...groups.adapters,...groups.loras],dwd?components['dwd-adapter']||dwdAdapter:long?dwdAdapter:initial.adapter],
+    ['textEncoder',tr('テキストエンコーダー'),groups.text_encoders,long?longTextEncoder:usesTela?components['text-encoder']:initial.textEncoder],
+    ['encodeVae',tr('動画VAE（エンコード）'),groups.vae,long?longVideoVae:usesTela?components['video-vae']:initial.encodeVae],
+    ...(!dwd?[['decodeVae',tr(long?'動画VAE（デコード）':'動画VAE（X2デコード）'),groups.vae,long?current.encodeVae||longVideoVae:initial.decodeVae]]:[]),
+    ['audioVae',tr('音声VAE'),groups.vae,long?longAudioVae:usesTela?components['audio-vae']:initial.audioVae]
   ];
   const saveWeight=(key,value)=>{
     const weights=(s.presetSettings??={}).weights??={};
@@ -785,7 +830,9 @@ function drawExternalWeights(s){
   };
   for(const [key,label,options,defaultFile] of choices){
     const wrap=el('label','',label),path=el('span','weightFile'),select=el('select');
-    select.id='preset-'+key;modelOptions(select,options,current[key],defaultFile?tr('既定 · ')+baseName(defaultFile):tr('自動（生成時に確定）'));
+    const sizes=key==='model'?groups.sizes?.diffusion_models:key==='textEncoder'?groups.sizes?.text_encoders:
+      key==='adapter'?{...groups.sizes?.loras,...groups.sizes?.adapters}:groups.sizes?.vae;
+    select.id='preset-'+key;modelOptions(select,options,current[key],defaultFile?tr('既定 · ')+weightLabel(defaultFile,sizes?.[defaultFile]??pickedSizes.get(defaultFile)):tr('自動（生成時に確定）'),sizes);
     if(!current[key])select.title=defaultFile||'';
     select.onchange=()=>{saveWeight(key,select.value);select.title=select.value||defaultFile||'';};
     path.append(select,fileButton(select));wrap.append(path);row.append(wrap);
@@ -809,8 +856,17 @@ function drawAdvanced(){
   for(const option of $('schedule').options)if(option.value.startsWith('piflow'))option.disabled=s.mode!=='fl'||(option.value===x2Schedule&&!cfg.x2Stream);
   for(const id of [flPikaSchedule,refPikaSchedule])$('schedule').querySelector('[value="'+id+'"]').disabled=s.mode!==presets[id].mode;
   const x2=s.schedule===x2Schedule;
-  const usesComfy=x2&&!cfg.nativeX2;
-  $('x2AttentionField').hidden=!x2;$('telaSparkField').hidden=x2;$('nativeAttentionField').hidden=usesComfy;
+  const long=s.schedule===longSchedule,dwd=s.schedule===dwdSchedule;
+  const backend=$('longBackend'),reason=$('longBackendReason');
+  backend.closest('label').hidden=!long&&!dwd;
+  backend.disabled=dwd&&!cfg.dwdWindowed;
+  backend.querySelector('[value=continuum]').disabled=dwd;
+  backend.value=dwd?dwdBackendFor(s,cfg.dwdWindowed):longBackendFor(s);
+  const needsComfy=long&&backend.value==='continuum'&&!cfg.continuumConfigured;
+  reason.hidden=!dwd&&!needsComfy;
+  reason.textContent=dwd?tr(cfg.dwdWindowed?dwdContinuumHint:dwdRuntimeHint):needsComfy?tr('Continuum V3.9にはComfyUIの設定が必要です。READMEの導入手順をご確認ください。'):'';
+  const usesComfy=x2&&!cfg.nativeX2||long&&backend.value==='continuum';
+  $('x2AttentionField').hidden=!x2;$('telaSparkField').hidden=x2||usesComfy;$('nativeAttentionField').hidden=usesComfy;
   $('nativeAttention').value=s.attentionPrecision||'auto';
   $('steps').readOnly=false;
   $('cfgScale').closest('label').hidden=usesComfy;
@@ -871,14 +927,14 @@ function wireEditor(){
   let picker=null;
   document.addEventListener('change',async e=>{const select=e.target;if(select.tagName!=='SELECT')return;
     if(!['@file','@browse'].includes(select.value)){select.dataset.previous=select.value;if(select.classList.contains('weightSelect'))select.title=select.value;return;}const native=select.value==='@file';e.stopImmediatePropagation();
-    const owner=active();select.value=select.dataset.previous||'';picker=select;$('weightDialogTitle').textContent=select.dataset.weightKind==='lora'?tr('LoRAファイルを開く'):tr('モデルファイルを開く');$('manualPath').value='';$('pathError').textContent='';if(native){try{const r=await api('/api/pick',{kind:'model',start:/^(?:[a-z]:|[\\/])/i.test(select.value)?select.value:owner.engineConfig.modelRoot});if(r.path&&owner===active()&&select.isConnected){if(![...select.options].some(o=>o.value===r.path))opt(select,r.path,baseName(r.path));select.value=r.path;select.dispatchEvent(new Event('change',{bubbles:true}));}return;}catch(e){$('pathError').textContent=message(e.message);}}$('pathDialog').showModal();
+    const owner=active();select.value=select.dataset.previous||'';picker=select;$('weightDialogTitle').textContent=select.dataset.weightKind==='lora'?tr('LoRAファイルを開く'):tr('モデルファイルを開く');$('manualPath').value='';$('pathError').textContent='';if(native){try{const r=await api('/api/pick',{kind:'model',start:/^(?:[a-z]:|[\\/])/i.test(select.value)?select.value:owner.engineConfig.modelRoot});if(r.path&&owner===active()&&select.isConnected){pickedSizes.set(r.path,r.bytes);if(![...select.options].some(o=>o.value===r.path))opt(select,r.path,weightLabel(r.path,r.bytes));select.value=r.path;select.dispatchEvent(new Event('change',{bubbles:true}));}return;}catch(e){$('pathError').textContent=message(e.message);}}$('pathDialog').showModal();
   },true);
   $('browseFile').onclick=guarded(async()=>{try{const r=await api('/api/pick',{kind:'model',start:$('manualPath').value||active().engineConfig.modelRoot});if(r.path)$('manualPath').value=r.path;}catch(e){$('pathError').textContent=message(e.message);}});
   $('usePath').onclick=guarded(async()=>{
     const select=picker,owner=active(),value=$('manualPath').value.trim();
-    try{await api('/api/check-weight',{path:value});}catch(e){$('pathError').textContent=message(e.message);return;}
+    try{const info=await api('/api/check-weight',{path:value});pickedSizes.set(value,info.bytes);}catch(e){$('pathError').textContent=message(e.message);return;}
     if(!select?.isConnected||select!==picker||active()!==owner||!$('pathDialog').open)return;
-    if(![...select.options].some(o=>o.value===value))opt(select,value,baseName(value));
+    if(![...select.options].some(o=>o.value===value))opt(select,value,weightLabel(value,pickedSizes.get(value)));
     select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));$('pathDialog').close();
   });
   function travel(forward){const next=edits.travel(forward);if(!next)return;timeline.pause();project=next;customSize=false;persist();drawEditor();previewShot();}
@@ -910,6 +966,11 @@ function wireEditor(){
     if(s.followRatio&&ratioAsset(s))await followAspect(s);
     notice(available?tr('プリセットを適用しました。ショットごとに設定を変更できます。'):tr('プリセットのファイルがありません。モデルとLoRAは個別に選べます。'));
   });
+  $('longBackend').onchange=()=>{
+    const s=active();if(s.schedule!==longSchedule&&!(s.schedule===dwdSchedule&&cfg.dwdWindowed))return;
+    (s.presetSettings??={}).longBackend=$('longBackend').value;
+    persist();drawAdvanced();
+  };
   for(const [id,key] of [['sound','sound'],['mask','mask'],['refTokens','refTokens'],['negative','negative'],['cfgScale','cfg'],['crf','crf'],['schedule','schedule'],['x2Attention','x2Attention'],['nativeAttention','attentionPrecision']]){
     $(id).onchange=()=>{const s=active(),previousSchedule=s.schedule;s[key]=['cfg','crf'].includes(key)?$(id).valueAsNumber:$(id).value;
       if(key==='schedule'){
@@ -917,7 +978,7 @@ function wireEditor(){
         if(s.schedule!==previousSchedule&&presets[s.schedule])s.presetSettings={};
         const steps=presets[s.schedule]?.steps??{turbo8:8,pika6:6,piflow2:2,piflow4:4}[s.schedule];
         if(presets[s.schedule]?.mode)s.cfg=1;
-        if(s.schedule===dwdSchedule&&s.schedule!==previousSchedule){$('spark').checked=s.spark=false;$('cfgScale').value=s.cfg=1;}
+        if((s.schedule===dwdSchedule||s.schedule===longSchedule)&&s.schedule!==previousSchedule){$('spark').checked=s.spark=false;$('cfgScale').value=s.cfg=1;}
         if(steps){s.steps=steps;$('steps').value=steps;}
         fillSizes();aspectChoices();showModel();
       }

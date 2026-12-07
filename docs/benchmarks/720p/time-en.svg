@@ -4,8 +4,8 @@
 <text x="174" y="53" font-size="15" font-weight="700">Cold start</text>
 <text x="494" y="53" font-size="15" font-weight="700">Warm worker</text>
 <path d="M24 62H792" stroke="#e5ebee"/>
-<text x="24" y="81" font-size="13" font-weight="700">FL2VA INT8</text>
-<text x="24" y="99" font-size="12" font-weight="500">Pika 6 · 6 steps</text>
+<text x="24" y="81" font-size="13" font-weight="700">Comfy-Org FL2VA</text>
+<text x="24" y="99" font-size="12" font-weight="500">INT8 · 20.97 GB · Pika 6</text>
 <text x="174" y="83" font-size="11" font-weight="500">ComfyUI</text>
 <rect x="248" y="72" width="150" height="14" rx="3" fill="#506d8c"/>
 <text x="402" y="83" font-size="11" font-weight="500">170.91</text>
@@ -19,8 +19,8 @@
 <rect x="568" y="96" width="120" height="14" rx="3" fill="#087d70"/>
 <text x="692" y="107" font-size="11" font-weight="700">136.61</text>
 <path d="M24 139H792" stroke="#e5ebee"/>
-<text x="24" y="158" font-size="13" font-weight="700">PRISM INT8</text>
-<text x="24" y="176" font-size="12" font-weight="500">DWD 1.5 · 4 steps</text>
+<text x="24" y="158" font-size="13" font-weight="700">PRISM DMAD＋PDMD</text>
+<text x="24" y="176" font-size="12" font-weight="500">INT8 · 20.28 GB · DWD 1.5</text>
 <text x="174" y="160" font-size="11" font-weight="500">ComfyUI</text>
 <rect x="248" y="149" width="132" height="14" rx="3" fill="#506d8c"/>
 <text x="384" y="160" font-size="11" font-weight="500">149.46</text>
@@ -34,8 +34,8 @@
 <rect x="568" y="173" width="68" height="14" rx="3" fill="#087d70"/>
 <text x="640" y="184" font-size="11" font-weight="700">77.84</text>
 <path d="M24 216H792" stroke="#e5ebee"/>
-<text x="24" y="235" font-size="13" font-weight="700">FL2VA INT8</text>
-<text x="24" y="253" font-size="12" font-weight="500">piFlow X2 · 2 steps</text>
+<text x="24" y="235" font-size="13" font-weight="700">Comfy-Org FL2VA</text>
+<text x="24" y="253" font-size="12" font-weight="500">INT8 · 20.97 GB · piFlow X2</text>
 <text x="174" y="237" font-size="11" font-weight="500">ComfyUI</text>
 <rect x="248" y="226" width="47" height="14" rx="3" fill="#506d8c"/>
 <text x="299" y="237" font-size="11" font-weight="500">53.64</text>
