@@ -1,6 +1,6 @@
 # Tela X2 runtime
 
-[日本語](#windowsでビルドする)
+[日本語](#windows-rtx-50向けの配布版)
 
 ## Windows RTX 50 download
 

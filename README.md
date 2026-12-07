@@ -1,4 +1,4 @@
-[日本語](#日本語) · [Windows setup](#windows-setup) · [Windowsへの導入](#windowsへの導入) · [トークナイザー](#トークナイザーのフォルダーは通常telaの自動選択) · [比較動画6本](#比較動画6本) · [PRISM DWDの2本](#prism-dwd-15--左右比較と再計測の2本)
+[日本語](#日本語) · [Windows setup](#windows-setup) · [Windowsへの導入](#windowsへの導入) · [長尺方式の選び方](#長尺動画--推奨はtela-b) · [トークナイザー](#トークナイザーのフォルダーは通常telaの自動選択) · [比較動画6本](#比較動画6本) · [PRISM DWDの2本](#prism-dwd-15--左右比較と再計測の2本)
 
 # Tela Studio · Experimental
 
@@ -10,9 +10,29 @@ Tela Studio is a local Windows interface for generating MiniMax H3 videos with [
 
 This is an experimental pre-release. Tela is actively developed, and later engine builds may change model support and output. Use the engine and text encoder together as described below.
 
+## Start with Tela on its own
+
+Use **Tela Studio + Tela** for the bundled FL2VA image-to-video example, regular FL2VA and Ref2VA video, and H3-Image stills. **ComfyUI is optional.** It is required only if you choose the **Continuum V3.9** long-video route or the **ComfyUI route for piFlow X2**. The [Tela build for X2](docs/tela-x2.md) runs X2 without it. [Download and launch](#windows-setup) · [Generate the first clip](#generate-the-first-clip)
+
+## Long videos · Tela B recommended
+
+A **chunk** is a shorter time interval within one shot. For example, a long shot can be processed in three roughly five-second intervals. At each boundary, the subject's position and motion, or the music, can jump. The long-video engine controls how adjacent intervals share timing and context before Studio saves the shot as one video.
+
+In the shot editor, apply **pi-H3 1.5 · Long Video** in Start/End Image mode, then use **Long Video Engine**. The generation preset sets the model, adapter, decoder and sampling settings. The long-video engine controls how the time intervals are handled.
+
+| Long Video Engine | What it does | What you need |
+| --- | --- | --- |
+| **None** | Generates the shot once at the requested duration. Choose it to run the same preset in a single pass. | Tela |
+| **Tela B (Default)** | Tela gives adjacent windows overlapping frames, then combines the overlap as part of generation. A short shot that already fits in one window runs in one pass. | Tela |
+| **Continuum V3.9** | H3 Continuum's sampler runs consecutive chunks in ComfyUI. It carries video and audio context forward, then assembles the chunks and their seams. | [ComfyUI with H3 Continuum and piFlow](#continuum-v39-setup) |
+
+**DWD 1.5** runs as a single pass on stock Tela. Install the [windowed DWD build](docs/tela-dwd-windowed.md) to select **Tela B** with this preset. It combines the overlapping video features and decodes the assembled shot with the SolH3 DWD head. Continuum V3.9 is available with the standard video VAE long-video preset.
+
+In the PRISM DWD benchmark below, the comparison side labeled **three separate renders** was assembled from three independent jobs. The **None** setting in the editor runs one job for the full shot.
+
 ## Six benchmark comparisons
 
-The first three clips show ComfyUI on the left and Tela Studio on the right at 720 × 968, 24 fps, and 5.17 s with audio. Each cold or warm result is the mean of three runs. The last three show Continuum V3.9 on the left and Tela B on the right, with one run per condition. All pairs are ordered left / right.
+The first three clips compare two ways to run the same generation preset: ComfyUI on the left and Tela Studio on the right at 720 × 968, 24 fps, and 5.17 s with audio. Each cold or warm result is the mean of three runs. The last three show Continuum V3.9 on the left and Tela B on the right, with one run per condition. All pairs are ordered left / right.
 
 | Comparison and settings | Time to MP4 (s) | Peak VRAM (GiB) | Video |
 | --- | --- | --- | --- |
@@ -24,12 +44,6 @@ The first three clips show ComfyUI on the left and Tela Studio on the right at 7
 | PRISM INT8＋pi-H3 1.5 · 0.3 MP · standard VAE · 4 steps<br>472 × 636 · V3.9 / Tela B | Cold 153.55 / 111.29<br>Warm 116.06 / 88.93 | Cold 15.38 / 15.29<br>Warm 15.25 / 15.40 | <a href="https://www.github.com/user-attachments/assets/6f278b88-dcfe-4156-903d-fb5c2f050b4e"><img src="docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg" width="210" height="141" alt="PRISM INT8＋pi-H3 1.5 · 0.3 MP · standard VAE · 4 steps"></a> |
 
 [All 36 720p trials](docs/benchmarks/720p/README.md) · [Long-video settings and measurements](docs/benchmarks/long-video/measurements.json) · [0.3 MP measurements](docs/benchmarks/long-video/prism-03mp.json)
-
-## Long videos · Tela B recommended
-
-In the Start/End Image mode, apply **pi-H3 1.5 · Long Video** and open **Long Video Engine**. **Tela B** is the default. It samples overlapping windows and combines them across chunk joins. **None** renders in one pass. **Continuum V3.9** is the optional ComfyUI route and assembles video and audio using its own seam processing. You can edit the model, duration and output resolution after applying the preset.
-
-**pi-H3 DWD 1.5** also defaults to Tela B when the [windowed DWD build of Tela v0.4.38](docs/tela-dwd-windowed.md) is installed. This build blends overlapping final video features and decodes the combined result with the **SolH3 DWD head**. Select **None** for single-pass DWD. Studio uses single-pass DWD with the stock engine. V3.9 is available with the standard video VAE preset. [V3.9 setup](#continuum-v39-setup)
 
 ### PRISM DWD 1.5 · A/B and re-run
 
@@ -150,7 +164,7 @@ New-Item -ItemType Directory -Force .\models | Out-Null
 
 #### What to install for the first clip
 
-Start with standard Tela and the FL2VA · Pika 6 Steps preset. The Studio ZIP includes the interface, example image and prompt, and the Windows history comparison tool. Get the Tela engine, FFmpeg and the model weights separately. Node.js runs the local interface; Tela generates the video. Standard FL2VA generation runs directly in Tela. The optional Continuum V3.9 route uses ComfyUI.
+Start with standard Tela and the FL2VA · Pika 6 Steps preset. The Studio ZIP includes the interface, example image and prompt, and the Windows history comparison tool. Get the Tela engine, FFmpeg and the model weights separately. Node.js runs the local interface; Tela generates the video. See [when ComfyUI is used](#start-with-tela-on-its-own) for the optional routes.
 
 | Part | What to prepare |
 |---|---|
@@ -298,9 +312,29 @@ The Windows release ZIP includes Tela Frame Inspect. For a source checkout, down
 
 Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカルUIです。素材の配置、ショット編集、タイムライン、プレビュー、生成履歴をブラウザーで操作できます。初回起動時は開始画像と編集できるプロンプトが入った作例が開きます。Tela本体は開発中のため、使うビルドに対応したモデルを選んでください。
 
+### まずはTelaだけで使う
+
+**通常の動画や静止画を作るのに、ComfyUIの導入は不要です。** 同梱の作例、FL2VAの開始・終了画像、Ref2VAの参照動画、H3-Imageの静止画は、Tela StudioからTela本体を使って生成します。ComfyUIが必要になるのは、長尺方式で **Continuum V3.9** を選ぶ場合と、**piFlow X2をComfyUI経由で使う**場合です。[X2対応版のTela](docs/tela-x2.md#windows-rtx-50向けの配布版) を用意すれば、X2もTela本体で生成できます。[Windowsへの導入](#windowsへの導入) · [初回の作例を生成する](#初回の作例を生成する)
+
+### 長尺動画 · 推奨はTela B
+
+**チャンク**は、1つのショットを時間で区切った短い区間です。たとえば約15秒のショットを、約5秒ずつの区間で処理できます。区間の境界では、人物の位置や動き、音楽の拍や音量が急に変わることがあります。**長尺方式**は、隣り合う区間の映像や音声をどう引き継いで、1本の動画にするかを決める設定です。
+
+ショット編集で生成モードを **動画 · テキスト／開始・終了画像** にし、プリセット **pi-H3 1.5 · 長尺** を適用すると **長尺方式** が表示されます。生成プリセットではモデルやアダプター、ステップ数などを選び、長尺方式では時間区間の扱いを選びます。
+
+| 長尺方式 | 何をするか | 必要な環境 |
+| --- | --- | --- |
+| **なし** | 指定した尺を1回の生成で作ります。同じプリセットで分割せずに試したいときに選びます。 | Tela |
+| **Tela B（標準）** | 隣り合う区間に共通のフレームを持たせ、生成中に重複部分をつなぎます。短くて1区間に収まる場合は1回で生成します。 | Tela |
+| **Continuum V3.9** | H3 ContinuumのサンプラーがComfyUIで区間を順に生成します。前の区間の映像と音声の情報を引き継ぎ、最後に境界を調整して連結します。 | [H3 ContinuumとpiFlowを入れたComfyUI](#continuum-v39の導入) |
+
+**DWD 1.5** は、公式Telaのみの環境では1回で生成します。[DWDの長尺に対応したTela](docs/tela-dwd-windowed.md) を追加すると **Tela B** が使えます。重複部分の映像特徴を合成し、SolH3のDWDヘッドで1本分をまとめてデコードします。Continuum V3.9は、通常の動画VAEを使う長尺プリセットで選べます。
+
+下のPRISM DWDの比較でいう **従来の3回生成** は、約5秒を個別に3本作って連結した検証用の比較です。画面の **なし** は、指定した尺を1回で生成します。
+
 ### 比較動画6本
 
-前半3本は左がComfyUI、右がTela Studioです。720 × 968・24 fps・音声付き5.17秒で、初回と常駐後を各3回計測した平均です。後半3本は左がContinuum V3.9、右がTela Bで、各条件1回の測定です。表の数値は左／右の順です。
+前半3本は同じ生成プリセットを、左のComfyUIと右のTela Studioで実行した比較です。720 × 968・24 fps・音声付き5.17秒で、初回と常駐後を各3回計測した平均です。後半3本は左がContinuum V3.9、右がTela Bで、各条件1回の測定です。表の数値は左／右の順です。
 
 | 比較・設定 | 保存まで（秒） | ピークVRAM（GiB） | 動画 |
 | --- | --- | --- | --- |
@@ -312,12 +346,6 @@ Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカ�
 | PRISM INT8＋pi-H3 1.5・0.3 MP・通常VAE・4ステップ<br>472 × 636 · V3.9／Tela B | 初回 153.55 / 111.29<br>常駐後 116.06 / 88.93 | 初回 15.38 / 15.29<br>常駐後 15.25 / 15.40 | <a href="https://www.github.com/user-attachments/assets/6f278b88-dcfe-4156-903d-fb5c2f050b4e"><img src="docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg" width="210" height="141" alt="PRISM INT8＋pi-H3 1.5・0.3 MP・通常VAE・4ステップ"></a> |
 
 [720p全36回の測定値](docs/benchmarks/720p/README.md#試験条件とvram) · [長尺比較の設定と測定値](docs/benchmarks/long-video/measurements.json) · [0.3 MPの測定値](docs/benchmarks/long-video/prism-03mp.json)
-
-### 長尺動画 · 推奨はTela B
-
-開始・終了画像モードで **pi-H3 1.5 · 長尺** を適用し、**長尺方式**を開きます。初期値の **Tela B** は重なりのあるウィンドウで生成し、チャンクの境界をつなぎます。**なし** は1回で生成します。**Continuum V3.9** はComfyUIでチャンクを作り、V3.9の方式で映像と音声をつなぎます。適用後もモデル、秒数、出力サイズを変更できます。
-
-**pi-H3 DWD 1.5** も、[DWDの長尺に対応したTela v0.4.38](docs/tela-dwd-windowed.md) を配置すると **Tela B** が初期値になります。重複区間の最終ステップの特徴を合成し、**SolH3のDWDヘッド**でまとめてデコードします。1回で生成する場合は **なし** を選びます。公式版のみの環境ではDWDは1回で生成します。V3.9は通常の動画VAEを使う長尺プリセットで選べます。[V3.9の導入](#continuum-v39の導入)
 
 #### PRISM DWD 1.5 · 左右比較と再計測の2本
 
@@ -438,7 +466,7 @@ New-Item -ItemType Directory -Force .\models | Out-Null
 
 #### 最初の動画に必要なもの
 
-まずは公式のTela本体と **FL2VA · Pika 6ステップ** を使います。StudioのZIPには画面、作例の開始画像とプロンプト、Windows用の動画比較ツールが入っています。Tela本体、FFmpeg、モデルの重みは別に用意します。Node.jsが画面を動かし、Telaが動画を生成します。通常のFL2VAはTelaで直接動作します。Continuum V3.9を選ぶ場合は別途ComfyUIを用意します。
+まずは公式のTela本体と **FL2VA · Pika 6ステップ** を使います。StudioのZIPには画面、作例の開始画像とプロンプト、Windows用の動画比較ツールが入っています。Tela本体、FFmpeg、モデルの重みは別に用意します。Node.jsが画面を動かし、Telaが動画を生成します。追加の生成方式を使う場合は、[ComfyUIが必要な場合](#まずはtelaだけで使う)を確認してください。
 
 | 項目 | 最初に用意するもの |
 |---|---|
