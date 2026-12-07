@@ -10,6 +10,22 @@ Tela Studio is a local Windows interface for generating MiniMax H3 videos with [
 
 This is an experimental pre-release. Tela is actively developed, and later engine builds may change model support and output. Use the engine and text encoder together as described below.
 
+## Why this release uses Tela v0.4.38
+
+Tela Studio v0.1.0-beta.2 uses **Tela v0.4.38** as its tested engine baseline. In the December 7, 2026 comparison, v0.5.1 reduced generation time and peak VRAM for both NVFP4 + Pika 6 presets. We kept v0.4.38 for this release because of how those two clips moved.
+
+- **FL2VA NVFP4 + Pika 6.** Head tilt and mouth movement were clearer with v0.4.38. The whole-frame optical-flow score dropped from 1.449 in v0.4.38 to 0.317 in v0.5.1.
+- **Ref2VA NVFP4 + Pika 6.** Head direction and the timing of blinks and mouth movements changed in v0.5.1. Whole-frame motion was similar across the three clips. The optical-flow scores were 1.462 in v0.4.33, 1.464 in v0.4.38, and 1.434 in v0.5.1.
+- **FL2VA INT8 + DWD 1.5.** Head and mouth movement looked similar across versions in this clip.
+
+| Preset | v0.4.38 warm time / peak VRAM | v0.5.1 warm time / peak VRAM |
+|---|---:|---:|
+| FL2VA NVFP4 + Pika 6 | 33.23 s / 15.53 GiB | 27.77 s / 14.11 GiB |
+| Ref2VA NVFP4 + Pika 6 | 32.70 s / 15.51 GiB | 26.99 s / 14.07 GiB |
+| FL2VA INT8 + DWD 1.5 | 27.11 s / 15.08 GiB | 27.97 s / 15.28 GiB |
+
+Tested with one 2D anime image on an RTX 5060 Ti 16 GB. Each preset used the same inputs, prompt and seed across versions. Output was 440 × 592 at 24 fps, 124 frames (5.17 s), with audio. The optical-flow score used the mean over time of the 90th percentile of motion between adjacent frames. The engine choice reflects the motion seen in these clips. [Tela v0.4.38](https://github.com/sfumato-ai/tela/releases/tag/v0.4.38) · [Tela v0.5.1](https://github.com/sfumato-ai/tela/releases/tag/v0.5.1)
+
 ## 720p benchmark · ComfyUI vs. Tela Studio
 
 **Test PC** · GPU NVIDIA GeForce RTX 5060 Ti 16 GB · CPU AMD Ryzen 9 3900X (12 cores / 24 threads) · System RAM 64 GB (63.9 GiB available to Windows) · Windows 11 Pro 26H2 (build 26300.9974)
@@ -171,6 +187,22 @@ The Windows release ZIP includes Tela Frame Inspect. For a source checkout, down
 <img src="docs/screenshots/studio-overview.jpg" width="520" alt="開始画像、編集できるプロンプト、タイムラインを表示したTela Studioのメイン画面">
 
 Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカルUIです。素材の配置、ショット編集、タイムライン、プレビュー、生成履歴をブラウザーで操作できます。初回起動時は開始画像と編集できるプロンプトが入った作例が開きます。Tela本体は開発中のため、使うビルドに対応したモデルを選んでください。
+
+### Tela v0.4.38を採用した理由
+
+Tela Studio v0.1.0-beta.2では、動作確認の基準に **Tela v0.4.38** を採用しています。2026年12月7日の比較では、v0.5.1はNVFP4＋Pika 6の2つのプリセットで生成が速くなり、ピークVRAMも下がりました。今回は、生成された動画の動きを見てv0.4.38を採用しました。
+
+- **FL2VA NVFP4＋Pika 6**。頭の傾きと口の開閉はv0.4.38の方がはっきりしていました。画面全体のオプティカルフローの値は、v0.4.38の1.449からv0.5.1の0.317に下がりました。
+- **Ref2VA NVFP4＋Pika 6**。v0.5.1では、頭を傾ける向きや、まばたき・口の動きのタイミングが変わりました。画面全体の動きの量は3版で近く、オプティカルフローの値はv0.4.33が1.462、v0.4.38が1.464、v0.5.1が1.434でした。
+- **FL2VA INT8＋DWD 1.5**。今回の動画では、頭と口の動きは各バージョンでおおむね同じでした。
+
+| プリセット | v0.4.38 常駐後の時間／ピークVRAM | v0.5.1 常駐後の時間／ピークVRAM |
+|---|---:|---:|
+| FL2VA NVFP4＋Pika 6 | 33.23秒／15.53 GiB | 27.77秒／14.11 GiB |
+| Ref2VA NVFP4＋Pika 6 | 32.70秒／15.51 GiB | 26.99秒／14.07 GiB |
+| FL2VA INT8＋DWD 1.5 | 27.11秒／15.08 GiB | 27.97秒／15.28 GiB |
+
+RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各プリセット内で素材・プロンプト・シードを揃え、440 × 592、24 fps・124フレーム（5.17秒）、音声付きで出力しました。オプティカルフローの値は、隣接フレーム間の動きの90パーセンタイルを時間平均したものです。採用判断は、この条件で生成した動画の動きに基づきます。 [Tela v0.4.38](https://github.com/sfumato-ai/tela/releases/tag/v0.4.38) · [Tela v0.5.1](https://github.com/sfumato-ai/tela/releases/tag/v0.5.1)
 
 ### 720p実測 · ComfyUIとTela Studioの比較
 
