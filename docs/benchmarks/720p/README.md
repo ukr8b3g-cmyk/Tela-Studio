@@ -12,9 +12,9 @@
 
 | Preset / steps | ComfyUI cold | Tela Studio cold | ComfyUI warm | Tela Studio warm | A/B with audio |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · ComfyUI left, Tela Studio right](fl2va-pika6.jpg)](https://github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
-| PRISM INT8 + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · ComfyUI left, Tela Studio right](prism-dwd15.jpg)](https://github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
-| FL2VA INT8 + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · ComfyUI left, Tela Studio right](piflow-x2.jpg)](https://github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
+| FL2VA INT8 + Pika 6 · 6 steps | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · ComfyUI left, Tela Studio right](fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| PRISM INT8 + DWD 1.5 · 4 steps | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · ComfyUI left, Tela Studio right](prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| FL2VA INT8 + piFlow X2 · 2 steps | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · ComfyUI left, Tela Studio right](piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
 Click a thumbnail to play the video with audio in your browser. **ComfyUI is on the left and Tela Studio is on the right.** The clips show one warm run each. The table shows three-run means.
 
@@ -48,9 +48,9 @@ Both engines used video/audio shift 12/3 and CFG 1. The input image was 880 × 1
 
 | プリセット／ステップ | ComfyUI 初回 | Tela Studio 初回 | ComfyUI 常駐後 | Tela Studio 常駐後 | 音声付き比較 |
 |---|---:|---:|---:|---:|---|
-| FL2VA INT8 + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · 左 ComfyUI、右 Tela Studio](fl2va-pika6.jpg)](https://github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
-| PRISM INT8 + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · 左 ComfyUI、右 Tela Studio](prism-dwd15.jpg)](https://github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
-| FL2VA INT8 + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · 左 ComfyUI、右 Tela Studio](piflow-x2.jpg)](https://github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
+| FL2VA INT8 + Pika 6 · 6ステップ | 170.91 s | 179.91 s | 152.71 s | **136.61 s** | [![FL2VA INT8 + Pika 6 · 左 ComfyUI、右 Tela Studio](fl2va-pika6.jpg)](https://www.github.com/user-attachments/assets/429c2f14-6676-412d-b44a-9f5e22aae0b0) |
+| PRISM INT8 + DWD 1.5 · 4ステップ | 149.46 s | 104.24 s | 98.20 s | **77.84 s** | [![PRISM INT8 + DWD 1.5 · 左 ComfyUI、右 Tela Studio](prism-dwd15.jpg)](https://www.github.com/user-attachments/assets/d2a19cde-fded-4f03-96b9-8222bf5b5364) |
+| FL2VA INT8 + piFlow X2 · 2ステップ | 53.64 s | 49.46 s | 22.43 s | **18.10 s** | [![FL2VA INT8 + piFlow X2 · 左 ComfyUI、右 Tela Studio](piflow-x2.jpg)](https://www.github.com/user-attachments/assets/9e8e6b00-a57e-4a2d-9fb9-f37294ec5f18) |
 
 サムネイルをクリックするとブラウザーで動画を再生できます。**左がComfyUI、右がTela Studio**です。各動画は常駐後の1試行、表は3回の平均です。
 
