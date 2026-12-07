@@ -24,10 +24,10 @@ Both sides use **OliviaRossi PRISM DMAD＋PDMD INT8 (20.28 GB)**, the same pi-H3
 
 | Run | Studio to saved MP4 | Peak VRAM | Clip |
 | --- | ---: | ---: | --- |
-| Original A/B · independent renders (left) and Tela B (right) | 302.89 s / **274.34 s** | 15.50 / 15.26 GiB | [![Play independent DWD renders versus Tela B](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-legacy-vs-tela-b.mp4) |
-| Tela B re-run · same preset and inputs | **269.84 s** | **14.56 GiB** | [![Play the Tela B DWD re-run](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-tela-b-recheck.mp4) |
+| Original A/B · independent renders (left) and Tela B (right) | 302.89 s / **274.34 s** | 15.50 / 15.26 GiB | [![Play independent DWD renders versus Tela B](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/ce350fa1-0353-489b-80c6-1eec77a07e68) |
+| Tela B re-run · same preset and inputs | **269.84 s** | **14.56 GiB** | [![Play the Tela B DWD re-run](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://www.github.com/user-attachments/assets/7c7cf98c-b587-4e88-ad96-e757cc4a03c5) |
 
-In the original A/B, B carried the falling arm and river motion through the joins. The independent renders repeated the hand-and-leaf motion. The longest interval below −50 dBFS near each join fell from 80 / 90 ms to 0 / 0 ms. A separate Python CUDA process appeared in the first B run. The re-run logged only Tela across 109 CUDA process checks. Each row is a single run and includes model startup. The two B outputs differ at pixel level. [Settings, measurements and seam metrics](docs/benchmarks/long-video/prism-dwd.json)
+In the original A/B, B carried the falling arm and river motion through the joins. The independent renders repeated the hand-and-leaf motion. The longest interval below −50 dBFS near each join fell from 80 / 90 ms to 0 / 0 ms. A separate Python CUDA process appeared in the first B run. The re-run logged only Tela across 109 CUDA process checks. Each row is a single run and includes model startup. The two B outputs differ at pixel level. Click the thumbnails to play the clips. The original MP4s are available in the release assets. [Settings, measurements and seam metrics](docs/benchmarks/long-video/prism-dwd.json)
 
 <details>
 <summary>December 7 · earlier Tela B and Continuum V3.9 comparisons</summary>
@@ -36,9 +36,9 @@ For the 660 × 888 trials, both sides switched to **Comfy-Org FL2VA INT8 ConvRot
 
 | Checkpoint and decode | V3.9 first / warm | Tela B first / warm | Warm peak VRAM V3.9 / B | Clip · V3.9 left, B right |
 | --- | ---: | ---: | ---: | --- |
-| FL2VA INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE | 323.93 / 284.72 s | 236.71 / ≈213.40 s | 15.26 / 15.26 GiB | [![Play the FL2VA standard VAE comparison](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-vae-v39-vs-tela-b.mp4) |
-| FL2VA INT8 · piFlow X2 · 2 steps · X2 Detail INT8 VAE | 76.32 / 40.69 s | 57.77 / 34.32 s | 15.03 / 15.25 GiB | [![Play the FL2VA X2 comparison](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-x2-v39-vs-tela-b.mp4) |
-| PRISM INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE · 472 × 636, 24 fps, ~15 s | 153.55 / 116.06 s | 111.29 / 88.93 s | 15.25 / 15.40 GiB | [![Play the earlier 0.3 MP PRISM standard VAE comparison](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/prism-03mp-v39-vs-tela-b.mp4) |
+| FL2VA INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE | 323.93 / 284.72 s | 236.71 / ≈213.40 s | 15.26 / 15.26 GiB | [![Play the FL2VA standard VAE comparison](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/c1177c64-6a1a-40ab-8d70-4355d766dc0d) |
+| FL2VA INT8 · piFlow X2 · 2 steps · X2 Detail INT8 VAE | 76.32 / 40.69 s | 57.77 / 34.32 s | 15.03 / 15.25 GiB | [![Play the FL2VA X2 comparison](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/cdf34aee-4b8f-454a-a104-8ecb59ffd1d6) |
+| PRISM INT8 · pi-H3 1.5 · 4 steps · standard INT8 video VAE · 472 × 636, 24 fps, ~15 s | 153.55 / 116.06 s | 111.29 / 88.93 s | 15.25 / 15.40 GiB | [![Play the earlier 0.3 MP PRISM standard VAE comparison](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/6f278b88-dcfe-4156-903d-fb5c2f050b4e) |
 
 The warm FL2VA standard-VAE time for B comes from the GPU sampling interval. B had smaller brightness changes at both joins in the 660 × 888 clips. V3.9 made smaller frame-to-frame changes in the earlier 0.3 MP clip, while B kept audio levels steadier. The earlier video shows the original B run and the table includes its later warm measurement. [FL2VA trial data](docs/benchmarks/long-video/measurements.json) · [0.3 MP trial data](docs/benchmarks/long-video/prism-03mp.json)
 
@@ -250,10 +250,10 @@ Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカ�
 
 | 試行 | Studio投入からMP4保存まで | ピークVRAM | 動画 |
 | --- | ---: | ---: | --- |
-| 前回の左右比較・左 従来の3回生成／右 Tela B | 302.89秒／**274.34秒** | 15.50／15.26 GiB | [![従来のDWD 3回生成とTela Bの比較を再生](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-legacy-vs-tela-b.mp4) |
-| 今回のTela B再計測・同じプリセットと入力 | **269.84秒** | **14.56 GiB** | [![Tela BによるDWD再生成を再生](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-prism-dwd-tela-b-recheck.mp4) |
+| 前回の左右比較・左 従来の3回生成／右 Tela B | 302.89秒／**274.34秒** | 15.50／15.26 GiB | [![従来のDWD 3回生成とTela Bの比較を再生](docs/benchmarks/long-video/maple-prism-dwd-legacy-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/ce350fa1-0353-489b-80c6-1eec77a07e68) |
+| 今回のTela B再計測・同じプリセットと入力 | **269.84秒** | **14.56 GiB** | [![Tela BによるDWD再生成を再生](docs/benchmarks/long-video/maple-prism-dwd-tela-b-recheck.jpg)](https://www.github.com/user-attachments/assets/7c7cf98c-b587-4e88-ad96-e757cc4a03c5) |
 
-左右比較では、Bは腕を下ろす途中の動きと川面が境界をまたいでつながり、従来版では手を上げて紅葉を出す動きが繰り返されました。境界付近で−50 dBFS未満が続いた最長時間は、従来版の80／90 msからBの0／0 msになりました。前回のBでは別のPythonのCUDAプロセスを検出し、今回の109回の確認ではTelaのみを観測しました。各試行は1回でモデルの初回ロードを含みます。Bの2本は画素単位で異なります。[設定・計測値・継ぎ目の指標](docs/benchmarks/long-video/prism-dwd.json)
+左右比較では、Bは腕を下ろす途中の動きと川面が境界をまたいでつながり、従来版では手を上げて紅葉を出す動きが繰り返されました。境界付近で−50 dBFS未満が続いた最長時間は、従来版の80／90 msからBの0／0 msになりました。前回のBでは別のPythonのCUDAプロセスを検出し、今回の109回の確認ではTelaのみを観測しました。各試行は1回でモデルの初回ロードを含みます。Bの2本は画素単位で異なります。サムネイルをクリックすると再生できます。元のMP4はリリースのAssetsにあります。[設定・計測値・継ぎ目の指標](docs/benchmarks/long-video/prism-dwd.json)
 
 <details>
 <summary>12月7日 · Tela BとContinuum V3.9の比較</summary>
@@ -262,9 +262,9 @@ Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカ�
 
 | モデルとデコード | V3.9 初回／常駐後 | Tela B 初回／常駐後 | 常駐後ピークVRAM V3.9／B | 動画・左V3.9／右B |
 | --- | ---: | ---: | ---: | --- |
-| FL2VA INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE | 323.93／284.72秒 | 236.71／約213.40秒 | 15.26／15.26 GiB | [![FL2VAの通常VAE比較を再生](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-vae-v39-vs-tela-b.mp4) |
-| FL2VA INT8・piFlow X2・2ステップ・X2 Detail INT8 VAE | 76.32／40.69秒 | 57.77／34.32秒 | 15.03／15.25 GiB | [![FL2VAのX2比較を再生](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/maple-fl2va-x2-v39-vs-tela-b.mp4) |
-| PRISM INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE・472 × 636、24 fps、約15秒 | 153.55／116.06秒 | 111.29／88.93秒 | 15.25／15.40 GiB | [![前々回の0.3 MPのPRISM通常VAE比較を再生](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/prism-03mp-v39-vs-tela-b.mp4) |
+| FL2VA INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE | 323.93／284.72秒 | 236.71／約213.40秒 | 15.26／15.26 GiB | [![FL2VAの通常VAE比較を再生](docs/benchmarks/long-video/maple-fl2va-vae-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/c1177c64-6a1a-40ab-8d70-4355d766dc0d) |
+| FL2VA INT8・piFlow X2・2ステップ・X2 Detail INT8 VAE | 76.32／40.69秒 | 57.77／34.32秒 | 15.03／15.25 GiB | [![FL2VAのX2比較を再生](docs/benchmarks/long-video/maple-fl2va-x2-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/cdf34aee-4b8f-454a-a104-8ecb59ffd1d6) |
+| PRISM INT8・pi-H3 1.5・4ステップ・通常INT8動画VAE・472 × 636、24 fps、約15秒 | 153.55／116.06秒 | 111.29／88.93秒 | 15.25／15.40 GiB | [![前々回の0.3 MPのPRISM通常VAE比較を再生](docs/benchmarks/long-video/prism-03mp-v39-vs-tela-b.jpg)](https://www.github.com/user-attachments/assets/6f278b88-dcfe-4156-903d-fb5c2f050b4e) |
 
 通常VAEのFL2VAでTela Bの常駐後時間はGPUの記録区間からの概算です。660 × 888では両方の境界でBの明るさの変化が小さく、先行の0.3 MPではV3.9の境界のフレーム間変化が小さい一方、音量はBの方が安定していました。0.3 MPの動画の右側は当時のBを固定し、表にはその後の常駐後の再計測も載せています。[FL2VAの全測定値](docs/benchmarks/long-video/measurements.json) · [0.3 MPの測定値](docs/benchmarks/long-video/prism-03mp.json)
 
