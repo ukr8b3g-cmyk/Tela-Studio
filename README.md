@@ -304,6 +304,12 @@ The Windows release ZIP includes Tela Frame Inspect. For a source checkout, down
 - [Starting image](examples/first-shot.webp) and [prompt](examples/first-shot.txt)
 - [Generated video](examples/first-shot.mp4) and [measurement data](examples/first-shot-measurements.json)
 
+## Credits
+
+- [Sfumato Tela](https://github.com/sfumato-ai/tela) powers native generation.
+- [ComfyUI H3 Continuum EZ](https://github.com/ukr8b3g-cmyk/ComfyUI-H3-Continuum-EZ) contributed interface code and styling. [MIT notice](studio/EZ-LICENSE.txt)
+- The optional X2 workflow uses [ComfyUI H3 piFlow X2-Stream](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream).
+
 ## 日本語
 
 **Tela Studio v0.1.0-beta.3 · 実験版**
@@ -604,9 +610,8 @@ Windows向け配布ZIPにはTela Frame Inspectを同梱しています。ソー�
 - [開始画像](examples/first-shot.webp)・[プロンプト](examples/first-shot.txt)・[生成動画](examples/first-shot.mp4)
 - [生成時間・ピークVRAM・実行構成（JSON）](examples/first-shot-measurements.json)
 
-## Credits
+### クレジット
 
-- [Sfumato Tela](https://github.com/sfumato-ai/tela) powers native generation.
-- [ComfyUI H3 Continuum EZ](https://github.com/ukr8b3g-cmyk/ComfyUI-H3-Continuum-EZ) contributed interface code and styling. [MIT notice](studio/EZ-LICENSE.txt)
-- The optional X2 workflow uses [ComfyUI H3 piFlow X2-Stream](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream).
-
+- [Sfumato Tela](https://github.com/sfumato-ai/tela) がTela本体での生成を担います。
+- [ComfyUI H3 Continuum EZ](https://github.com/ukr8b3g-cmyk/ComfyUI-H3-Continuum-EZ) のUIコードとスタイルを使用しています。[MITライセンス表記](studio/EZ-LICENSE.txt)
+- ComfyUIを使うX2の追加経路では [ComfyUI H3 piFlow X2-Stream](https://github.com/sepiablue-ai/ComfyUI-H3-piFlow-X2-Stream) を使用しています。
