@@ -4,6 +4,8 @@
 
 **v0.1.0-beta.2**
 
+<img src="docs/screenshots/studio-overview.jpg" width="520" alt="Tela Studio showing the start image, editable prompt, and timeline">
+
 Tela Studio is a local Windows interface for generating MiniMax H3 videos with [Tela](https://github.com/sfumato-ai/tela). Import media, edit shots on a timeline, and inspect the models and settings used for each result. The first project includes an opening image and an editable prompt for a five-second clip.
 
 This is an experimental pre-release. Tela is actively developed, and later engine builds may change model support and output. Use the engine and text encoder together as described below.
@@ -159,19 +161,14 @@ The Windows release ZIP includes Tela Frame Inspect. For a source checkout, down
 
 ## Example files and measurements
 
-<details>
-<summary>Starter project screenshot</summary>
-
-<img src="docs/screenshots/studio-overview.jpg" width="520" alt="Starter project screenshot">
-
-</details>
-
 - [Starting image](examples/first-shot.webp) and [prompt](examples/first-shot.txt)
 - [Generated video](examples/first-shot.mp4) and [measurement data](examples/first-shot-measurements.json)
 
 ## 日本語
 
 **Tela Studio v0.1.0-beta.2 · 実験版**
+
+<img src="docs/screenshots/studio-overview.jpg" width="520" alt="開始画像、編集できるプロンプト、タイムラインを表示したTela Studioのメイン画面">
 
 Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカルUIです。素材の配置、ショット編集、タイムライン、プレビュー、生成履歴をブラウザーで操作できます。初回起動時は開始画像と編集できるプロンプトが入った作例が開きます。Tela本体は開発中のため、使うビルドに対応したモデルを選んでください。
 
@@ -323,13 +320,6 @@ X2対応版を配置せず、従来のComfyUI経路を使う場合は `TELA_COMF
 Windows向け配布ZIPにはTela Frame Inspectを同梱しています。ソースから使う場合は、[Windows x64用CLIの単体ダウンロード](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/Tela-Frame-Inspect-v0.1.0-win-x64.zip)から取得した実行ファイルをStudioフォルダーの `tools/frame-inspect/tela-frame-inspect.exe` に置きます。`TELA_FRAME_INSPECT_BIN` またはPATH上の `tela-frame-inspect` も使えます。比較ツールはFFmpegを使用します。Windowsの起動スクリプトは `engine/v0.4.38` に配置したTelaを認識し、実行ファイルの環境変数指定に対応します。
 
 ### 作例と測定データ
-
-<details>
-<summary>初回作例の画面</summary>
-
-<img src="docs/screenshots/studio-overview.jpg" width="520" alt="初回作例の画面">
-
-</details>
 
 - [開始画像](examples/first-shot.webp)・[プロンプト](examples/first-shot.txt)・[生成動画](examples/first-shot.mp4)
 - [生成時間・ピークVRAM・実行構成（JSON）](examples/first-shot-measurements.json)
