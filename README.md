@@ -1,4 +1,4 @@
-[日本語](#日本語) · [比較動画6本](#比較動画6本) · [PRISM DWDの2本](#prism-dwd-15--左右比較と再計測の2本)
+[日本語](#日本語) · [Windows setup](#windows-setup) · [Windowsへの導入](#windowsへの導入) · [トークナイザー](#トークナイザーのフォルダーは通常telaの自動選択) · [比較動画6本](#比較動画6本) · [PRISM DWDの2本](#prism-dwd-15--左右比較と再計測の2本)
 
 # Tela Studio · Experimental
 
@@ -118,7 +118,7 @@ For the 720×968 X2 pair, the comparison took **0.87 s vs. 3.31 s**, a saving of
 
 ### 1. Get Studio and Node.js
 
-Download **Tela-Studio-v0.1.0-beta.3-win-x64.zip** from [Releases](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases). Extract the whole ZIP to a writable folder, for example `D:\Apps\Tela-Studio`. Install a [Node.js LTS Windows x64 build](https://nodejs.org/en/download). Use Node.js 22.12 or later. Keep the installer's PATH option enabled.
+Download the [Tela Studio Windows ZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/Tela-Studio-v0.1.0-beta.3-win-x64.zip). Extract the whole ZIP to a writable folder, for example `D:\Apps\Tela-Studio`. Install a [Node.js LTS Windows x64 build](https://nodejs.org/en/download). Use Node.js 22.12 or later. Keep the installer's PATH option enabled.
 
 ### 2. Install FFmpeg and check PATH
 
@@ -146,6 +146,59 @@ Test-Path .\engine\v0.4.38\bin\tela.exe
 New-Item -ItemType Directory -Force .\models | Out-Null
 .\engine\v0.4.38\bin\tela.exe doctor --models .\models
 ```
+
+
+#### What to install for the first clip
+
+Start with standard Tela and the FL2VA · Pika 6 Steps preset. The Studio ZIP includes the interface, example image and prompt, and the Windows history comparison tool. Get the Tela engine, FFmpeg and the model weights separately. Node.js runs the local interface; Tela generates the video. Standard FL2VA generation runs directly in Tela. The optional Continuum V3.9 route uses ComfyUI.
+
+| Part | What to prepare |
+|---|---|
+| Main video model | One FL2VA checkpoint for your GPU from the table below. Ref2VA and H3-Image are for other modes. |
+| Text encoder | One compatible checkpoint from `text_encoders`. Use the corresponding engine build for INT4/W4A8 or NVFP4. |
+| Video VAE | The standard INT8 video VAE can be used for both the first image and video output. The separate FP16 encoder is optional. |
+| Audio VAE | Use the audio VAE for **Generated Audio**. You can choose **No Audio** for a silent clip. |
+| LoRA | FL2VA Pika LoRA for the six-step example. For the base Tela schedule, you can leave LoRA empty. |
+| Tokenizer | Leave **Tokenizer Folder** empty. The official Tela v0.4.38 Windows archive supplies the matching tokenizer under `assets/qwen2-tokenizer/`. |
+
+#### Folder layout and launch
+
+The example below uses your chosen Studio folder. Its drive and name are up to you.
+
+```text
+Tela-Studio/
+  Start Tela Studio.cmd
+  engine/v0.4.38/bin/tela.exe
+  engine/v0.4.38/assets/qwen2-tokenizer/
+  tools/ffmpeg/bin/ffmpeg.exe     (if using app-local FFmpeg)
+  tools/ffmpeg/bin/ffprobe.exe    (if using app-local FFmpeg)
+  models/
+    diffusion_models/
+    text_encoders/
+    vae/
+    loras/
+    adapters/                     (for optional presets)
+```
+
+Keep the entire Tela archive layout under `engine/v0.4.38/`, including the DLLs in `bin/`. Check that extraction did not create an extra level between `v0.4.38` and `bin`. Double-click **Start Tela Studio.cmd** in Explorer. If the browser does not open, visit [the local Studio address](http://127.0.0.1:8876/) while the launcher is running. You can also run `& '.\Start Tela Studio.cmd'` from the Studio folder in PowerShell. Keep the launcher window open until generation finishes.
+
+Models can stay where you already keep them. In the shot editor use **Models & LoRA → Model Folder → Change…** and select the parent containing `diffusion_models`, `text_encoders`, `vae` and `loras`. You can also select an individual file with **Browse…**. Use **Rescan** after adding files. A saved project can retain the paths of its shots, so reselect the folder or individual files after moving the project to another machine. To set a default library for a launch from PowerShell, set `$env:TELA_MODELS` to your own folder before starting Studio.
+
+#### Tokenizer Folder · usually leave empty
+
+The tokenizer turns the prompt into tokens for the text encoder. Tela automatically finds the bundled tokenizer in a standard installation. The model folder and text encoder checkpoint are selected separately. If the log reports `tokenizer not found`, clear any path you previously entered and verify that the Tela archive's `assets/qwen2-tokenizer/` folder is still next to its `bin/` directory under the engine folder. If your compatible tokenizer lives elsewhere, use **Models & LoRA → Tokenizer Folder → Browse…** to pick the directory containing `vocab.json` and the matching files, such as `merges.txt`. Point the field to the folder instead of an individual file. See **History → Details** for the component paths recorded by your engine.
+
+#### When setup gets stuck
+
+| Symptom | Check |
+|---|---|
+| The launcher cannot find Node.js or FFmpeg | Open a new terminal after changing PATH. Run the version checks above. App-local FFmpeg is found through `tools/ffmpeg/bin/`. |
+| The browser has no connection | Keep the launcher running and try the local address. Read the command window for startup errors. If port 8876 is in use, choose a free port with `$env:TELA_STUDIO_PORT` before launch and open that port. |
+| Windows reports a missing CUDA DLL | Re-extract the full matching Tela archive and keep its DLLs next to `tela.exe`. For the optional X2/DWD builds, follow their separate setup pages for DLLs and assets. |
+| A model or LoRA does not appear | Select the model library's parent folder, rescan it, or browse directly to the file. Apply the preset again after adding the matching model and LoRA. |
+| A generation fails | Open **History → Details** and check the generation log for the missing file or error. If VRAM is insufficient, try a smaller output, a shorter clip or a compatible smaller checkpoint. |
+
+Save a project JSON with **File → Save As…** before moving folders, changing browsers or upgrading. Browser autosave is tied to the browser and local address. Keep `media/`, `outputs/` and `studio-settings.json` if you need previously imported media, history and preferences. Reuse your models and engine or reselect their paths after the move.
 
 ## Model files
 
@@ -219,6 +272,12 @@ The preset uses LCM, six steps, CFG 1, LoRA strength 1 in Branch mode, and video
 **Target Seconds** starts at 5. The menu offers 5, 10 and 15 seconds. Type any supported duration directly, including values outside the menu. Studio aligns the actual duration to Tela's frame grid and shows it below the field.
 
 Use **Ref2VA · Pika 6 Steps** when you need reference images or a guide video.
+
+### Save, resume and release VRAM
+
+**Save** writes the project JSON. **Settings → Save & Progress** controls browser autosave and an optional second folder for generated files. Studio keeps the original result and its history under `outputs/`. Reopen the JSON with **File → Open…**. Use **History → Details** to check the recorded settings and file locations, or **Download** to save an individual result elsewhere.
+
+Under **Settings → Execution Mode**, choose whether Tela starts per shot or stays loaded using `tela serve`. Keeping the worker resident can avoid repeated model loads. Use **Release** beside the progress bar to free it, or set an idle-release interval in Settings.
 
 ## Compare saved videos
 
@@ -347,7 +406,7 @@ RTX 5060 Ti 16 GBで、2Dアニメ画像1枚を使って比較しました。各
 
 #### 1. StudioとNode.jsを入れる
 
-[リリース](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases)から `Tela-Studio-v0.1.0-beta.3-win-x64.zip` を取得し、`D:\Apps\Tela-Studio` など書き込み可能なフォルダーに解凍します。[Node.jsのWindows x64向けLTS](https://nodejs.org/en/download)から22.12以降を入れ、インストーラーのPATH追加を有効にします。
+[StudioのWindows用ZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.3/Tela-Studio-v0.1.0-beta.3-win-x64.zip)を取得し、`D:\Apps\Tela-Studio` など書き込み可能なフォルダーに解凍します。[Node.jsのWindows x64向けLTS](https://nodejs.org/en/download)から22.12以降を入れ、インストーラーのPATH追加を有効にします。
 
 #### 2. FFmpegを用意してPATHを確認する
 
@@ -375,6 +434,59 @@ Test-Path .\engine\v0.4.38\bin\tela.exe
 New-Item -ItemType Directory -Force .\models | Out-Null
 .\engine\v0.4.38\bin\tela.exe doctor --models .\models
 ```
+
+
+#### 最初の動画に必要なもの
+
+まずは公式のTela本体と **FL2VA · Pika 6ステップ** を使います。StudioのZIPには画面、作例の開始画像とプロンプト、Windows用の動画比較ツールが入っています。Tela本体、FFmpeg、モデルの重みは別に用意します。Node.jsが画面を動かし、Telaが動画を生成します。通常のFL2VAはTelaで直接動作します。Continuum V3.9を選ぶ場合は別途ComfyUIを用意します。
+
+| 項目 | 最初に用意するもの |
+|---|---|
+| 生成モデル | 下の表から、自分のGPUに対応するFL2VAを1本選びます。Ref2VAとH3-Imageは別モード用です。 |
+| テキストエンコーダー | `text_encoders` の対応モデルを1本用意します。INT4/W4A8やNVFP4は、その形式に対応するTela本体を組み合わせます。 |
+| 動画VAE | 通常のINT8動画VAEを1本置けば、開始画像のエンコードと動画出力の両方に使えます。FP16エンコード用VAEの追加は任意です。 |
+| 音声VAE | **生成音声**を選ぶときに用意します。無音の動画は **音声なし** を選べます。 |
+| LoRA | 6ステップの作例ではFL2VA用のPika LoRAを使います。Tela標準のスケジュールではLoRAを空欄にできます。 |
+| トークナイザー | **入力欄は空欄のままで大丈夫です。** 公式Tela v0.4.38のWindows版に、対応するトークナイザーが `assets/qwen2-tokenizer/` として入っています。 |
+
+#### フォルダー構成と起動
+
+Studioを解凍したフォルダーの中を、次のように揃えます。置くドライブや親フォルダー名は自由です。
+
+```text
+Tela-Studio/
+  Start Tela Studio.cmd
+  engine/v0.4.38/bin/tela.exe
+  engine/v0.4.38/assets/qwen2-tokenizer/
+  tools/ffmpeg/bin/ffmpeg.exe     （Studio専用に置く場合）
+  tools/ffmpeg/bin/ffprobe.exe    （同上）
+  models/
+    diffusion_models/
+    text_encoders/
+    vae/
+    loras/
+    adapters/                     （追加プリセットを使う場合）
+```
+
+TelaのZIPはDLLや`assets/`を含めて展開します。`v0.4.38` と `bin` の間に余計な階層ができていないか確認してください。エクスプローラーで **Start Tela Studio.cmd** をダブルクリックします。ブラウザーが開かなければ、起動ウィンドウを開いたまま [Studioのローカルアドレス](http://127.0.0.1:8876/) にアクセスします。PowerShellから起動する場合は、Studioフォルダーで `& '.\Start Tela Studio.cmd'` を実行します。生成中は起動ウィンドウを開いたままにします。
+
+今あるモデル棚も使えます。ショット編集の **モデル・LoRA → モデルフォルダー → 変更…** で、`diffusion_models`、`text_encoders`、`vae`、`loras` が入っている親フォルダーを指定します。個別ファイルは **参照…** から直接選べます。起動後にファイルを足したら **再読み込み** を押します。プロジェクトにはショットごとのパスが保存されるため、別のPCなどで配置が変わった場合はフォルダーやファイルを選び直します。PowerShellから起動する場合は、起動前に `$env:TELA_MODELS` へ自分のモデル棚を指定する方法もあります。
+
+#### トークナイザーのフォルダーは通常「Telaの自動選択」
+
+トークナイザーはプロンプトをテキストエンコーダーが読めるトークンに変換します。公式Telaを標準どおり配置すると、Telaが付属のファイルを見つけて使います。`tokenizer not found` が出たら、手動で入れたパスがあれば一度空欄に戻し、エンジンフォルダー内で `bin/` と `assets/` が並び、`assets/qwen2-tokenizer/` があることを確かめます。対応するトークナイザーを別の場所に置いた場合だけ、**モデル・LoRA → トークナイザーのフォルダー → 参照…** で `vocab.json` や対応する `merges.txt` などが入ったフォルダーを指定します。実行時に記録された構成は **履歴 → 詳細** で確認できます。
+
+#### 起動や生成で困ったとき
+
+| 症状 | 確認する場所 |
+|---|---|
+| Node.jsやFFmpegが見つからない | PATHを設定した後、新しいターミナルで上のバージョン確認を実行します。Studio専用のFFmpegは `tools/ffmpeg/bin/` に置きます。 |
+| ブラウザーで画面が開かない | 起動ウィンドウが開いているかと、そこに出たエラーを確認してから、ローカルアドレスを開きます。8876番ポートが使用中なら、起動前に `$env:TELA_STUDIO_PORT` で空いているポートを指定し、そのポートを開きます。 |
+| CUDAのDLLが見つからない | 対応するTelaのZIPを一式展開し、`tela.exe` の隣にDLLを置きます。追加のX2・DWD対応版では各導入ページのDLLと`assets/`の配置を参照します。 |
+| モデルやLoRAが候補に出ない | 重みの種類ごとのフォルダーが入っている親を選んで再読み込みするか、**参照…** で直接指定します。プリセット用の重みを用意したら再度 **適用** を押します。 |
+| 生成が失敗する | **履歴 → 詳細** と生成ログで、見つからなかったファイルやエラーを確認します。VRAMが足りない場合は出力サイズや尺を下げるか、対応する小さいモデルを試します。 |
+
+PCやフォルダーを移すときや更新するときは、先に **ファイル → 名前を付けて保存…** でプロジェクトJSONを保存します。ブラウザーの自動保存はブラウザーとローカルアドレスごとです。取り込んだ素材、履歴、設定を引き継ぐ場合は `media/`、`outputs/`、`studio-settings.json` も保持します。モデル棚やエンジンを移した場合は配置を確認し、必要なパスを選択し直します。
 
 ### モデルファイル
 
@@ -446,6 +558,12 @@ X2対応版を配置せず、従来のComfyUI経路を使う場合は `TELA_COMF
 作例はLCM 6ステップ、CFG 1、LoRAの強度1（Branch）、映像／音声Shift 12/3、シード42です。素材比率を保った384 × 504の音声付き動画で、24 fps・124フレーム（5.17秒）です。サイズ、長さ、プロンプト、シードは編集できます。空の状態から始めるには **ファイル → 新規プロジェクト** を選びます。
 
 **目標秒数**は初期値5秒で、候補は5・10・15秒です。候補にない長さも手入力できます。Telaのフレーム単位に合わせた実際の長さは、入力欄の下に表示されます。参照画像やガイド動画を使う場合は **Ref2VA · Pika 6ステップ** を選びます。
+
+#### 保存、再開、VRAMの解放
+
+**保存** はプロジェクトJSONを書き出します。**設定 → 保存・進捗** でブラウザーの下書き自動保存と、生成結果を追加で保存するフォルダーを指定できます。元の生成結果と履歴は `outputs/` に入ります。作業を再開するには **ファイル → 開く…** からJSONを指定します。個別の結果は履歴の **ダウンロード** から保存できます。
+
+**設定 → 生成方式** で、ショットごとにTelaを起動するか、`tela serve` で常駐させるかを選びます。常駐は連続生成でモデルの読み込みを省ける場合があります。VRAMを空けるには進捗バー横の **解放** を押すか、設定で自動解放までの待機時間を指定します。
 
 ### 保存した動画を比較する
 
