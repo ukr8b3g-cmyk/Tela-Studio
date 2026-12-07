@@ -39,6 +39,22 @@ Click a thumbnail to play the video with audio in your browser. **ComfyUI is on 
 
 </details>
 
+## Saved video comparison speed · Rust CLI
+
+When you compare two results in History, Studio runs the bundled Tela Frame Inspect Rust CLI to count frames and calculate RGB pixel differences. Each time below is the mean of three CPU runs, from opening the saved MP4s to receiving the comparison JSON. Both implementations used the same saved video pairs and the same FFmpeg build. The FFmpeg + NumPy reference processes one frame at a time.
+
+**Test PC** · AMD Ryzen 9 3900X (12 cores / 24 threads) · 64 GB RAM · Windows 11 Pro 26H2 (build 26300.9974) · RTX 5060 Ti 16 GB (CPU-only test)
+
+| Clip duration, frames and resolution | FFmpeg + NumPy | Rust CLI | Less time | Speedup |
+|---|---:|---:|---:|---:|
+| 3.04 s · 73 frames · 704×948 | 1.94 s | **0.51 s** | 73.7% | 3.80× |
+| 5.17 s · 124 frames · 720×968 | 3.31 s | **0.87 s** | 73.6% | 3.79× |
+| 10.33 s · 248 frames · 1032×958 | 8.26 s | **2.24 s** | 72.9% | 3.69× |
+
+For the 720×968 X2 pair, the comparison took **0.87 s vs. 3.31 s**, a saving of **2.43 s**. All seven output fields matched exactly in all trials. The generation benchmark above measures GPU rendering separately.
+
+[Standalone Windows x64 CLI](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/Tela-Frame-Inspect-v0.1.0-win-x64.zip) · [Method and all trials](docs/benchmarks/frame-inspect/README.md)
+
 ## Windows setup
 
 ### 1. Get Studio and Node.js
@@ -139,7 +155,7 @@ Use **Ref2VA · Pika 6 Steps** when you need reference images or a guide video.
 
 Open **History → Compare Videos**, select two results in left-to-right order, then choose **Compare Side by Side**. Both clips share the playback position. The inspector reports decoded frame count and the mean and total absolute RGB channel differences. Measuring pixel differences requires matching resolutions and frame counts; playback is available independently.
 
-The Windows release ZIP includes Tela Frame Inspect. For a source checkout, place the optimized executable at `tools/frame-inspect/tela-frame-inspect.exe` in the Studio folder. Studio also reads `TELA_FRAME_INSPECT_BIN` or finds `tela-frame-inspect` on PATH. The inspector uses the same FFmpeg installation. The launch script recognizes Tela v0.4.38 installed under `engine/v0.4.38` and honors engine overrides.
+The Windows release ZIP includes Tela Frame Inspect. For a source checkout, download the [Standalone Windows x64 CLI](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/Tela-Frame-Inspect-v0.1.0-win-x64.zip) and place the executable at `tools/frame-inspect/tela-frame-inspect.exe` in the Studio folder. Studio also reads `TELA_FRAME_INSPECT_BIN` or finds `tela-frame-inspect` on PATH. The inspector uses the same FFmpeg installation. The launch script recognizes Tela v0.4.38 installed under `engine/v0.4.38` and honors engine overrides.
 
 ## Example files and measurements
 
@@ -189,6 +205,22 @@ Telaを使ってMiniMax H3の動画や静止画を作るWindows向けローカ�
 - **ComfyUI上のX2-Stream比較。** RTX 5060 Ti 16 GBで実写風の同じ素材を使用。480 × 768から960 × 1536に倍化した5.17秒の動画は、Denseで44.81秒、Sparkで33.02秒でした。 [測定データ](examples/first-shot-measurements.json)
 
 </details>
+
+### 保存済み動画の比較速度 · Rust CLI
+
+履歴で2本の動画を比較すると、Studioは同梱のRust CLI「Tela Frame Inspect」でフレーム数とRGB画素差を計算します。保存済みのMP4を開いて比較結果のJSONを受け取るまでをCPUで計測し、各3回の平均を掲載しています。同じ動画ペアと同じFFmpegを使い、比較元のFFmpeg＋NumPy版も1フレームずつ処理します。
+
+**計測環境** · AMD Ryzen 9 3900X（12コア／24スレッド） · メモリ64 GB · Windows 11 Pro 26H2（ビルド26300.9974） · RTX 5060 Ti 16 GB（CPUで計測）
+
+| 動画の長さ・フレーム数・解像度 | FFmpeg＋NumPy | Rust CLI | 短縮率 | 速度比 |
+|---|---:|---:|---:|---:|
+| 3.04秒 · 73フレーム · 704×948 | 1.94秒 | **0.51秒** | 73.7% | 3.80× |
+| 5.17秒 · 124フレーム · 720×968 | 3.31秒 | **0.87秒** | 73.6% | 3.79× |
+| 10.33秒 · 248フレーム · 1032×958 | 8.26秒 | **2.24秒** | 72.9% | 3.69× |
+
+720×968のX2の動画ペアでは、比較時間が**3.31秒から0.87秒**になり、**2.43秒短縮**しました。全試行で比較結果の7項目が完全に一致しました。上のGPU生成時間とは別の計測です。
+
+[Windows x64用CLIの単体ダウンロード](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/Tela-Frame-Inspect-v0.1.0-win-x64.zip) · [計測方法・全試行データ](docs/benchmarks/frame-inspect/README.md#日本語)
 
 ### Windowsへの導入
 
@@ -288,7 +320,7 @@ X2対応版を配置せず、従来のComfyUI経路を使う場合は `TELA_COMF
 
 **履歴 → 動画を比較**で、左、右の順に2本を選んで**左右で比較**を押します。再生位置は左右で同期し、デコードしたフレーム数とRGB画素差の平均・合計が表示されます。画素差の計測には同じ解像度とフレーム数が必要です。再生は計測から独立しています。
 
-Windows向け配布ZIPにはTela Frame Inspectを同梱しています。ソースから使う場合は、最適化版をStudioフォルダーの `tools/frame-inspect/tela-frame-inspect.exe` に置きます。`TELA_FRAME_INSPECT_BIN` またはPATH上の `tela-frame-inspect` も使えます。比較ツールはFFmpegを使用します。Windowsの起動スクリプトは `engine/v0.4.38` に配置したTelaを認識し、実行ファイルの環境変数指定に対応します。
+Windows向け配布ZIPにはTela Frame Inspectを同梱しています。ソースから使う場合は、[Windows x64用CLIの単体ダウンロード](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.2/Tela-Frame-Inspect-v0.1.0-win-x64.zip)から取得した実行ファイルをStudioフォルダーの `tools/frame-inspect/tela-frame-inspect.exe` に置きます。`TELA_FRAME_INSPECT_BIN` またはPATH上の `tela-frame-inspect` も使えます。比較ツールはFFmpegを使用します。Windowsの起動スクリプトは `engine/v0.4.38` に配置したTelaを認識し、実行ファイルの環境変数指定に対応します。
 
 ### 作例と測定データ
 
