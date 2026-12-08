@@ -1,0 +1,481 @@
+{
+  "commit": "4586d4aa37fe0e07a370189f16ed374830b052f8",
+  "engineVersion": "sfumato tela 0.5.8 (abi v5)",
+  "hardware": {
+    "gpuInfo": "NVIDIA GeForce RTX 5060 Ti, 616.92, 16311",
+    "cpu": "AMD Ryzen 9 3900X 12-Core Processor            ",
+    "ramBytes": 68640956416,
+    "windows": "Windows 11 Pro",
+    "build": "10.0.26300"
+  },
+  "source": {
+    "sha256": "de1e1964b35a178a0c8895f8abea7c13cf75e038944aeb259ecdf03e4f5e236e",
+    "width": 1024,
+    "height": 1344
+  },
+  "frame": {
+    "width": 676,
+    "height": 888,
+    "renderWidth": 704,
+    "renderHeight": 896,
+    "left": 14,
+    "top": 4
+  },
+  "mp": 0.6,
+  "steps": 6,
+  "seed": 1428771543,
+  "components": {
+    "text-encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "videoVae": "minimax_h3_video_vae_int8_convrot.safetensors",
+    "audio-vae": "minimax_h3_audio_vae_fp32.safetensors"
+  },
+  "timeScope": "Studio job start through MP4 save",
+  "vramMeasurement": "Device-wide nvidia-smi, 250 ms",
+  "backgroundMetric": "Selected decoded frames, 448 × 588 grayscale template correlation to the input within ±15 px, by frame number at 24 fps.",
+  "audio": "generate",
+  "cfg": 1,
+  "runs": [
+    {
+      "requestedSeconds": 5,
+      "requestedChunked": false,
+      "elapsedMs": 104693,
+      "engineMs": 79893.5371,
+      "startupMs": 23935,
+      "reused": false,
+      "peakMiB": 15872,
+      "sampleCount": 404,
+      "concurrencyChecks": 49,
+      "framesSent": 124,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "5s-off-cold",
+      "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "fl2va-5s-off-cold.mp4",
+      "mp4Sha256": "b7a97c5f21a3bd89292ffa96b2bf1ffc27db16b87ecc3c16a6896115b74fad29",
+      "windowLog": [],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.997,
+          "menu": 0.963
+        },
+        "47": {
+          "window": 0.997,
+          "menu": 0.955
+        },
+        "94": {
+          "window": 0.996,
+          "menu": 0.958
+        },
+        "116": {
+          "window": 0.997,
+          "menu": 0.968
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto"
+      }
+    },
+    {
+      "requestedSeconds": 15,
+      "requestedChunked": false,
+      "elapsedMs": 315535,
+      "engineMs": 288668.8661,
+      "startupMs": 25547,
+      "reused": false,
+      "peakMiB": 15900,
+      "sampleCount": 1218,
+      "concurrencyChecks": 146,
+      "framesSent": 362,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 362,
+        "fps": "24/1",
+        "duration": 15.083333,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 15.075
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "15s-off-cold",
+      "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "fl2va-15s-off-cold.mp4",
+      "mp4Sha256": "715175904184598d0f39eafb20a0ca580777ce535b8ea72ab4774c5a945fec15",
+      "windowLog": [],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.997,
+          "menu": 0.963
+        },
+        "72": {
+          "window": 0.997,
+          "menu": 0.962
+        },
+        "116": {
+          "window": 0.997,
+          "menu": 0.962
+        },
+        "234": {
+          "window": 0.997,
+          "menu": 0.963
+        },
+        "350": {
+          "window": 0.997,
+          "menu": 0.961
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto"
+      }
+    },
+    {
+      "requestedSeconds": 15,
+      "requestedChunked": true,
+      "elapsedMs": 263966,
+      "engineMs": 237934.2466,
+      "startupMs": 24555,
+      "reused": false,
+      "peakMiB": 15869,
+      "sampleCount": 1019,
+      "concurrencyChecks": 123,
+      "framesSent": 379,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 362,
+        "fps": "24/1",
+        "duration": 15.083008,
+        "sampleAspect": "1184:1183",
+        "displayAspect": "16:21",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 15.104
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "15s-on-cold",
+      "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "fl2va-15s-on-cold.mp4",
+      "mp4Sha256": "294b06851b09ab115ba618417ea8c24322a72ddea44f1253ef2f2c7ac309eae8",
+      "windowLog": [
+        "context_window mode=explicit total_t=112 (379f) W=42 (141f) S=35 O=7 windows=3 rope=local blend=warmup:3:5 seq_steps=3/6 carry=2(5f)"
+      ],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.997,
+          "menu": 0.963
+        },
+        "72": {
+          "window": 0.997,
+          "menu": 0.965
+        },
+        "116": {
+          "window": 0.997,
+          "menu": 0.962
+        },
+        "234": {
+          "window": 0.965,
+          "menu": 0.852
+        },
+        "350": {
+          "window": 0.955,
+          "menu": 0.84
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto",
+        "window-frames": "141",
+        "window-overlap": "22",
+        "window-blend": "warmup:3:5",
+        "window-rope": "local"
+      }
+    },
+    {
+      "requestedSeconds": 5,
+      "requestedChunked": false,
+      "elapsedMs": 99969,
+      "engineMs": 76051.1578,
+      "startupMs": 23090,
+      "reused": false,
+      "peakMiB": 15862,
+      "sampleCount": 387,
+      "concurrencyChecks": 46,
+      "framesSent": 124,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "5s-off-cold",
+      "model": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "ref2va-5s-off-cold.mp4",
+      "mp4Sha256": "71f526e031c75229df515adeb5691a5e8c9849ae6fc77177d6335cddc9abe0dd",
+      "windowLog": [],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.996,
+          "menu": 0.96
+        },
+        "47": {
+          "window": 0.982,
+          "menu": 0.96
+        },
+        "94": {
+          "window": 0.991,
+          "menu": 0.955
+        },
+        "116": {
+          "window": 0.993,
+          "menu": 0.946
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto"
+      }
+    },
+    {
+      "requestedSeconds": 15,
+      "requestedChunked": false,
+      "elapsedMs": 308716,
+      "engineMs": 285764.4884,
+      "startupMs": 21485,
+      "reused": false,
+      "peakMiB": 15877,
+      "sampleCount": 1195,
+      "concurrencyChecks": 144,
+      "framesSent": 362,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 362,
+        "fps": "24/1",
+        "duration": 15.083333,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 15.075
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "15s-off-cold",
+      "model": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "ref2va-15s-off-cold.mp4",
+      "mp4Sha256": "e8ff2f4794c0e53eda40903ee25150e2d0df4e9cac65912c11c0c48efece20fc",
+      "windowLog": [],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.996,
+          "menu": 0.957
+        },
+        "72": {
+          "window": 0.996,
+          "menu": 0.954
+        },
+        "116": {
+          "window": 0.996,
+          "menu": 0.954
+        },
+        "234": {
+          "window": 0.996,
+          "menu": 0.955
+        },
+        "350": {
+          "window": 0.996,
+          "menu": 0.952
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto"
+      }
+    },
+    {
+      "requestedSeconds": 15,
+      "requestedChunked": true,
+      "elapsedMs": 258177,
+      "engineMs": 234723.5549,
+      "startupMs": 21927,
+      "reused": false,
+      "peakMiB": 15876,
+      "sampleCount": 1004,
+      "concurrencyChecks": 120,
+      "framesSent": 379,
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 362,
+        "fps": "24/1",
+        "duration": 15.083333,
+        "sampleAspect": "1184:1183",
+        "displayAspect": "16:21",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 15.104
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "scenario": "15s-on-cold",
+      "model": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "loraStrength": 1,
+      "loraMethod": "branch",
+      "imageInput": "first_frame",
+      "mp4": "ref2va-15s-on-cold.mp4",
+      "mp4Sha256": "b8c0ef0ff635cebf7b5be3e681cb6111aaec3013c0181072f248ce9ba9090d36",
+      "windowLog": [
+        "context_window mode=explicit total_t=112 (379f) W=42 (141f) S=35 O=7 windows=3 rope=local blend=warmup:3:5 seq_steps=3/6 carry=2(5f)"
+      ],
+      "backgroundSamples": {
+        "0": {
+          "window": 0.996,
+          "menu": 0.956
+        },
+        "72": {
+          "window": 0.996,
+          "menu": 0.954
+        },
+        "116": {
+          "window": 0.996,
+          "menu": 0.952
+        },
+        "234": {
+          "window": 0.923,
+          "menu": 0.737
+        },
+        "350": {
+          "window": 0.912,
+          "menu": 0.68
+        }
+      },
+      "engineSettings": {
+        "sampler": "lcm",
+        "shift": "12/3",
+        "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0",
+        "spark": "on",
+        "vram-budget": "auto",
+        "window-frames": "141",
+        "window-overlap": "22",
+        "window-blend": "warmup:3:5",
+        "window-rope": "local"
+      }
+    }
+  ]
+}

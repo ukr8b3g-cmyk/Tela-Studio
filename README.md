@@ -6,34 +6,29 @@ Tela Studio is a local editor for generating MiniMax H3 video with sound. It run
 
 <img src="docs/screenshots/studio-overview.jpg" width="760" alt="Tela Studio with a starting image and prompt">
 
-## Generation benchmark (0.6 MP)
+## Starting-image benchmark (0.6 MP)
 
-**Test system** RTX 5060 Ti 16 GB, Ryzen 9 3900X, 64 GiB RAM, Windows 11 Pro build 26300, NVIDIA 616.92, Tela v0.5.8 in resident mode.
+**Test system** NVIDIA GeForce RTX 5060 Ti 16 GB, AMD Ryzen 9 3900X, 64 GiB RAM, Windows 11 Pro build 26300, driver 616.92, Tela v0.5.8.
 
-Both models used the same source image and prompt, seed 42, LCM with Pika H3 Flex in 6 steps, CFG 1, and generated audio. FL2VA used the image as its first frame. Ref2VA used it as an image reference. Each model used its matching Pika LoRA at weight 1. Shared settings were the NVFP4 text encoder, INT8 ConvRot video VAE, FP32 audio VAE, Spark requested on, and automatic VRAM budget. The 0.6 MP target saved at 676 × 888 after generation at 704 × 896, at 24 fps.
+FL2VA and Ref2VA used the same photo in the **Start Image** slot, with the same prompt and seed `1428771543`. Each model used its matching Pika H3 Flex LoRA (weight 1, branch), LCM in six steps, CFG 1, Shift 12/3, Spark on, and automatic Attention and VRAM budget. The runs used the NVFP4 text encoder, INT8 ConvRot video VAE and FP32 audio VAE. Studio generated at 704 × 896 internally and saved at 676 × 888 and 24 fps, preserving the source aspect ratio.
 
-Bold values show Studio time from generation start to the saved MP4. Playback duration is taken from the video track. VRAM is the highest device-wide sample at a 250 ms interval. Click any thumbnail to open the MP4 with sound.
+With smooth joins enabled, Studio rendered three 141-frame windows with 22 frames of overlap and trimmed the result to 362 frames. Each condition ran once from an unloaded model state in `tela serve` mode. Bold values cover generation start through MP4 save. VRAM is the highest device-wide sample at 250 ms intervals. Click any thumbnail to open the clip with sound.
 
-| Model | 5 s · Off / cold | 15 s · Off / warm | 15 s · On / warm |
+| Model | 5 s · Joins off | 15 s · Joins off | 15 s · Joins on |
 | --- | :---: | :---: | :---: |
-| FL2VA INT8 ConvRot | [<img src="docs/benchmarks/0.6mp-int8/fl2va-5s-off-cold.jpg" width="126" alt="FL2VA 5s-off-cold">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-5s-off-cold.mp4)<br>**110.3 s** · 15.46 GiB<br>676 × 888 · 5.17 s | [<img src="docs/benchmarks/0.6mp-int8/fl2va-15s-off-warm.jpg" width="126" alt="FL2VA 15s-off-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-15s-off-warm.mp4)<br>**280.8 s** · 14.80 GiB<br>676 × 888 · 15.08 s | [<img src="docs/benchmarks/0.6mp-int8/fl2va-15s-on-warm.jpg" width="126" alt="FL2VA 15s-on-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-15s-on-warm.mp4)<br>**238.1 s** · 14.47 GiB<br>676 × 888 · 15.08 s |
-| Ref2VA INT8 ConvRot | [<img src="docs/benchmarks/0.6mp-int8/ref2va-5s-off-cold.jpg" width="126" alt="Ref2VA 5s-off-cold">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-5s-off-cold.mp4)<br>**107.0 s** · 15.49 GiB<br>676 × 888 · 5.17 s | [<img src="docs/benchmarks/0.6mp-int8/ref2va-15s-off-warm.jpg" width="126" alt="Ref2VA 15s-off-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-15s-off-warm.mp4)<br>**308.0 s** · 15.28 GiB<br>676 × 888 · 15.08 s | [<img src="docs/benchmarks/0.6mp-int8/ref2va-15s-on-warm.jpg" width="126" alt="Ref2VA 15s-on-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-15s-on-warm.mp4)<br>**239.9 s** · 14.34 GiB<br>676 × 888 · 15.08 s |
+| FL2VA INT8 ConvRot | [<img src="docs/benchmarks/start-image-06mp/fl2va-5s-off-cold.jpg" width="126" alt="FL2VA 5 s · Joins off">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-5s-off-cold.mp4)<br>**104.7 s** · 15.50 GiB<br>676 × 888 · 5.17 s | [<img src="docs/benchmarks/start-image-06mp/fl2va-15s-off-cold.jpg" width="126" alt="FL2VA 15 s · Joins off">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-15s-off-cold.mp4)<br>**315.5 s** · 15.53 GiB<br>676 × 888 · 15.08 s | [<img src="docs/benchmarks/start-image-06mp/fl2va-15s-on-cold.jpg" width="126" alt="FL2VA 15 s · Joins on">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-15s-on-cold.mp4)<br>**264.0 s** · 15.50 GiB<br>676 × 888 · 15.08 s |
+| Ref2VA INT8 ConvRot | [<img src="docs/benchmarks/start-image-06mp/ref2va-5s-off-cold.jpg" width="126" alt="Ref2VA 5 s · Joins off">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-5s-off-cold.mp4)<br>**100.0 s** · 15.49 GiB<br>676 × 888 · 5.17 s | [<img src="docs/benchmarks/start-image-06mp/ref2va-15s-off-cold.jpg" width="126" alt="Ref2VA 15 s · Joins off">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-15s-off-cold.mp4)<br>**308.7 s** · 15.50 GiB<br>676 × 888 · 15.08 s | [<img src="docs/benchmarks/start-image-06mp/ref2va-15s-on-cold.jpg" width="126" alt="Ref2VA 15 s · Joins on">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-15s-on-cold.mp4)<br>**258.2 s** · 15.50 GiB<br>676 × 888 · 15.08 s |
 
-On the two warm 15-second runs, enabling joins saved 42.8 s (15.2%) for FL2VA and 68.2 s (22.1%) for Ref2VA.
+Both models kept the window frame and menu board stable through the sampled ending frames of the 15-second clips with joins off.
 
-With joins on, three 141-frame windows overlapped by 22 frames. Studio trimmed 379 generated frames to 362. The first 15-second run after enabling Smooth Segment Joins took **270.7 s** for FL2VA and **275.0 s** for Ref2VA. The comparison contains eight runs, one per condition. The data also records one warm-up after the validation restart.
+[Starting image](examples/first-shot.webp) · [Prompt](docs/benchmarks/start-image-06mp/prompt.txt) · [All six measurements](docs/benchmarks/start-image-06mp/measurements.json)
 
-[Input image](examples/first-shot.webp) · [Benchmark prompt](docs/benchmarks/0.6mp-int8/prompt.txt) · [All eight measurements](docs/benchmarks/0.6mp-int8/measurements.json) · [Extra settings benchmarks](docs/benchmarks/ref2va-settings/README.md)
+### Reproduce the six clips
 
-### Attention · Ref2VA at 0.60 MP
-
-These 5.17-second clips were measured after engine warm-up at each setting. The detailed results cover resolution and individual stages.
-
-| Dense · Auto (FP8) | Spark on · Auto (FP8) | Spark on · FP4 |
-| :---: | :---: | :---: |
-| [<img src="docs/benchmarks/ref2va-settings/auto-dense-06-warm.jpg" width="126" alt="Ref2VA Dense · Auto (FP8)">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/auto-dense-06-warm.mp4)<br>**83.4 s** · 14.62 GiB<br>676 × 888 | [<img src="docs/benchmarks/ref2va-settings/auto-spark-06-warm.jpg" width="126" alt="Ref2VA Spark on · Auto (FP8)">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/auto-spark-06-warm.mp4)<br>**71.4 s** · 14.55 GiB<br>676 × 888 | [<img src="docs/benchmarks/ref2va-settings/fp4-spark-06-warm.jpg" width="126" alt="Ref2VA Spark on · FP4">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/fp4-spark-06-warm.mp4)<br>**65.6 s** · 15.00 GiB<br>676 × 888 |
-
-[Resolution comparison and all eight trials](docs/benchmarks/ref2va-settings/README.md)
+1. In a new video shot, put the example photo in **Start Image**, leave **Add Reference** and **End Image** empty, and paste the benchmark prompt linked above. Use the **Start Image** slot for both FL2VA and Ref2VA.
+2. Select either INT8 ConvRot checkpoint and its matching Pika H3 Flex LoRA under **Models & LoRA**. Set the LoRA to strength **1** and **branch**. Use the shared text encoder and VAEs listed above.
+3. Under **Generation Settings**, set **LCM**, **Pika H3 Flex (6 Steps)**, **CFG 1**, seed **1428771543**, and **Generate Audio**. Enable Spark and leave Attention Precision and the VRAM budget on Auto. Set **Aspect Ratio** to **Match Media** and **Megapixels** to **0.6**.
+4. For each model, set **Target Seconds** and **Smooth Segment Joins** to **5 / Off**, **15 / Off**, and **15 / On** in turn. For comparable cold-start times, fully close and relaunch Studio before generating each clip, using **Keep Models Loaded (tela serve)**. Click **Generate Selected Shot**. The saved durations are **5.17 s** and **15.08 s** at 24 fps.
 
 ## 1. Start and set up
 
@@ -79,34 +74,29 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
-### 生成速度の比較（0.6 MP）
+### 開始画像からの生成比較（0.6 MP）
 
-**計測環境** RTX 5060 Ti 16 GB、Ryzen 9 3900X、RAM 64 GiB、Windows 11 Pro（ビルド 26300）、NVIDIA 616.92、Tela v0.5.8（常駐）。
+**計測環境** NVIDIA GeForce RTX 5060 Ti 16 GB、AMD Ryzen 9 3900X、RAM 64 GiB、Windows 11 Pro（ビルド 26300）、ドライバー 616.92、Tela v0.5.8。
 
-同じ画像とプロンプト、シード42でLCM・Pika H3 Flex 6ステップ、CFG 1、生成音声あり。FL2VAは開始画像、Ref2VAは参照画像に同じ素材を使い、各モデル用Pika LoRAを強度1で適用しました。共通設定はNVFP4テキストエンコーダー、INT8 ConvRot動画VAE、FP32音声VAE、Sparkオン指定、VRAM予算は自動です。0.6 MPの出力は676 × 888、エンジン内部は704 × 896、24 fpsです。
+FL2VAとRef2VAの両方で、同じ写真を **開始画像** の枠に置き、同じプロンプトとシード `1428771543` を使用。各モデル用のPika H3 Flex LoRA（強度1・branch）、LCM 6ステップ、CFG 1、Shift 12/3、Sparkオン、AttentionとVRAM予算は自動です。NVFP4テキストエンコーダー、INT8 ConvRot動画VAE、FP32音声VAEを使用し、素材の縦横比を保って704 × 896で内部生成、676 × 888・24 fpsで保存しました。
 
-太字はStudioで生成開始からMP4保存までの時間です。尺は映像トラックの長さです。VRAMはGPU全体を250 ms間隔で測った最大値です。サムネイルから音声付きMP4を開けます。
+15秒の補正オンでは、141フレームずつの3区間を22フレーム重ねて生成し、362フレームに整えています。各条件を1回ずつ、`tela serve` のモデル未ロード状態から計測しました。太字は生成開始からMP4保存まで、VRAMは250 ms間隔で観測したGPU全体の最大値です。サムネイルから音声付き動画を開けます。
 
-| モデル | 5秒 · 補正オフ／初回 | 15秒 · 補正オフ／常駐後 | 15秒 · 補正オン／常駐後 |
+| モデル | 5秒・補正オフ | 15秒・補正オフ | 15秒・補正オン |
 | --- | :---: | :---: | :---: |
-| FL2VA INT8 ConvRot | [<img src="docs/benchmarks/0.6mp-int8/fl2va-5s-off-cold.jpg" width="126" alt="FL2VA 5s-off-cold">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-5s-off-cold.mp4)<br>**110.3秒** · 15.46 GiB<br>676 × 888 · 5.17秒 | [<img src="docs/benchmarks/0.6mp-int8/fl2va-15s-off-warm.jpg" width="126" alt="FL2VA 15s-off-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-15s-off-warm.mp4)<br>**280.8秒** · 14.80 GiB<br>676 × 888 · 15.08秒 | [<img src="docs/benchmarks/0.6mp-int8/fl2va-15s-on-warm.jpg" width="126" alt="FL2VA 15s-on-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/fl2va-15s-on-warm.mp4)<br>**238.1秒** · 14.47 GiB<br>676 × 888 · 15.08秒 |
-| Ref2VA INT8 ConvRot | [<img src="docs/benchmarks/0.6mp-int8/ref2va-5s-off-cold.jpg" width="126" alt="Ref2VA 5s-off-cold">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-5s-off-cold.mp4)<br>**107.0秒** · 15.49 GiB<br>676 × 888 · 5.17秒 | [<img src="docs/benchmarks/0.6mp-int8/ref2va-15s-off-warm.jpg" width="126" alt="Ref2VA 15s-off-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-15s-off-warm.mp4)<br>**308.0秒** · 15.28 GiB<br>676 × 888 · 15.08秒 | [<img src="docs/benchmarks/0.6mp-int8/ref2va-15s-on-warm.jpg" width="126" alt="Ref2VA 15s-on-warm">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/0.6mp-int8/ref2va-15s-on-warm.mp4)<br>**239.9秒** · 14.34 GiB<br>676 × 888 · 15.08秒 |
+| FL2VA INT8 ConvRot | [<img src="docs/benchmarks/start-image-06mp/fl2va-5s-off-cold.jpg" width="126" alt="FL2VA 5秒・補正オフ">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-5s-off-cold.mp4)<br>**104.7秒** · 15.50 GiB<br>676 × 888 · 5.17秒 | [<img src="docs/benchmarks/start-image-06mp/fl2va-15s-off-cold.jpg" width="126" alt="FL2VA 15秒・補正オフ">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-15s-off-cold.mp4)<br>**315.5秒** · 15.53 GiB<br>676 × 888 · 15.08秒 | [<img src="docs/benchmarks/start-image-06mp/fl2va-15s-on-cold.jpg" width="126" alt="FL2VA 15秒・補正オン">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/fl2va-15s-on-cold.mp4)<br>**264.0秒** · 15.50 GiB<br>676 × 888 · 15.08秒 |
+| Ref2VA INT8 ConvRot | [<img src="docs/benchmarks/start-image-06mp/ref2va-5s-off-cold.jpg" width="126" alt="Ref2VA 5秒・補正オフ">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-5s-off-cold.mp4)<br>**100.0秒** · 15.49 GiB<br>676 × 888 · 5.17秒 | [<img src="docs/benchmarks/start-image-06mp/ref2va-15s-off-cold.jpg" width="126" alt="Ref2VA 15秒・補正オフ">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-15s-off-cold.mp4)<br>**308.7秒** · 15.50 GiB<br>676 × 888 · 15.08秒 | [<img src="docs/benchmarks/start-image-06mp/ref2va-15s-on-cold.jpg" width="126" alt="Ref2VA 15秒・補正オン">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/start-image-06mp/ref2va-15s-on-cold.mp4)<br>**258.2秒** · 15.50 GiB<br>676 × 888 · 15.08秒 |
 
-常駐後の15秒では、補正オンでFL2VAが42.8秒（15.2%）、Ref2VAが68.2秒（22.1%）短縮しました。
+この素材では、15秒の補正オフでも、両モデルとも窓枠とメニュー板の形を終盤まで保ちました。
 
-補正オンは3区間（各141フレーム、22フレーム重複）で生成し、379フレームから362フレームにトリムしました。補正オンに切り替えた直後の15秒は、FL2VA **270.7秒**、Ref2VA **275.0秒**でした。比較対象は各条件1回の計8試行です。検証再開時のウォームアップ1本は計測データに併記しています。
+[開始画像](examples/first-shot.webp) · [プロンプト](docs/benchmarks/start-image-06mp/prompt.txt) · [全6試行の計測データ](docs/benchmarks/start-image-06mp/measurements.json)
 
-[作例画像](examples/first-shot.webp) · [計測用プロンプト](docs/benchmarks/0.6mp-int8/prompt.txt) · [全8試行の計測データ](docs/benchmarks/0.6mp-int8/measurements.json) · [画素数・Spark・Attention精度の追加計測](docs/benchmarks/ref2va-settings/README.md#日本語)
+#### 6本の再現手順
 
-#### Attentionの比較 · Ref2VA・0.60 MP
-
-0.6 MP、5.17秒、各設定で常駐後に計測。画素数を変えた比較と工程別の時間は詳細ページに掲載しています。
-
-| Dense・自動（FP8） | Sparkオン・自動（FP8） | Sparkオン・FP4 |
-| :---: | :---: | :---: |
-| [<img src="docs/benchmarks/ref2va-settings/auto-dense-06-warm.jpg" width="126" alt="Ref2VA Dense・自動（FP8）">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/auto-dense-06-warm.mp4)<br>**83.4秒** · 14.62 GiB<br>676 × 888 | [<img src="docs/benchmarks/ref2va-settings/auto-spark-06-warm.jpg" width="126" alt="Ref2VA Sparkオン・自動（FP8）">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/auto-spark-06-warm.mp4)<br>**71.4秒** · 14.55 GiB<br>676 × 888 | [<img src="docs/benchmarks/ref2va-settings/fp4-spark-06-warm.jpg" width="126" alt="Ref2VA Sparkオン・FP4">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@main/docs/benchmarks/ref2va-settings/fp4-spark-06-warm.mp4)<br>**65.6秒** · 15.00 GiB<br>676 × 888 |
-
-[画素数の比較と全8試行](docs/benchmarks/ref2va-settings/README.md#日本語)
+1. 新しい動画ショットの **開始画像** に作例の写真を置き、**参照素材を追加** と **終了画像** の枠は空欄にします。上のリンクからプロンプトを貼り付けます。FL2VAでもRef2VAでも、写真を置く枠は同じです。
+2. **モデル・LoRA** でどちらかのINT8 ConvRotチェックポイントと、対応するPika H3 Flex LoRAを選びます。LoRAは強度 **1**、適用方式 **branch**。テキストエンコーダーとVAEは上記の共通構成を使います。
+3. **生成設定** で **LCM**、**Pika H3 Flex（6ステップ）**、**CFG 1**、シード **1428771543**、**生成音声** を選びます。Sparkをオンにし、Attention精度とVRAM予算は自動にします。**縦横比** は **素材の比率**、**画素数（MP）** は **0.6** に設定します。
+4. 各モデルで **目標秒数** と **区間の継ぎ目補正** を **5秒・オフ**、**15秒・オフ**、**15秒・オン** に設定します。初回起動の時間をそろえて測る場合は、各試行の前にStudioを完全に終了して起動し直し、**モデルを常駐（tela serve）** で **選択ショットを生成** を押します。24 fpsでの保存尺は **5.17秒** と **15.08秒** です。
 
 ### 1. 起動と自動セットアップ
 
