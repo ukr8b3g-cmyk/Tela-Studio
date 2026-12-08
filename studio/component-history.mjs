@@ -45,9 +45,9 @@ export function resolveComponents(version,exe,args){
   return files;
 }
 
-export async function snapshotComponents(exe,args){
+export async function snapshotComponents(exe,args,env=process.env){
   try{
-    const {stdout}=await exec(exe,['--version'],{windowsHide:true,timeout:5000});
+    const {stdout}=await exec(exe,['--version'],{windowsHide:true,timeout:5000,env});
     return resolveComponents(reportedVersion.exec(stdout)?.[1],exe,args);
   }catch{return {};} // Recording is optional when using another engine build.
 }

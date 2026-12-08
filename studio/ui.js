@@ -19,6 +19,7 @@ const labels=()=>({fl:tr('動画'),ref:tr('参照動画'),still:tr('静止画')}
 const states=()=>({waiting:tr('待機中'),running:tr('生成中'),done:tr('完了'),failed:tr('失敗'),cancelled:tr('中止'),interrupted:tr('中断')});
 let modelPresetId="",modelPresetShotId;
 let cfg,assets,project,assetId=null,view=null,logId=null,lastJobs='',jobs=[],submitted=new Set();
+let codecDiagnosis;
 const active=()=>project.shots.find(s=>s.id===project.active);
 const edits=editHistory();let timeline;
 const hasResult=j=>j.state==='done'&&j.outputAvailable!==false;
@@ -49,7 +50,7 @@ function newShot(n,source=null,mode='fl'){
     budget:cfg.preferences.budget,spark:true,attentionPrecision:'auto',audio:'generate',first:'',last:'',refs:[]};
   shot.autoMode=mode!=='still';
   if(source?.mode===mode){
-    for(const key of ['model','lora','strength','method','extraLoras','steps','sampler','schedule','videoShift','audioShift','x2Attention','attentionPrecision','presetSettings','chunked','manualWeights']){
+    for(const key of ['model','lora','strength','method','extraLoras','steps','sampler','schedule','videoShift','audioShift','x2Attention','attentionPrecision','presetSettings','chunked','manualWeights','audioPreset','speechClarity']){
       if(source[key]!==undefined)shot[key]=structuredClone(source[key]);
     }
     if(shot.schedule===dwdSchedule||shot.schedule===longSchedule)shot.spark=source.spark??false;
@@ -488,6 +489,23 @@ async function takeDetails(j){
     if(j.live)line(box,tr('実ステップ'),j.live.current+' / '+j.live.total);
     line(box,tr('ロード確認 · モデル'),d.observed?.model);line(box,tr('ロード確認 · LoRA'),d.observed?.lora||(j.live?tr('実ステップ表示ではCLIの個別ロードログが省略されます。'):tr('記録なし')));
     if(!d.componentHistory?.['video-vae-decode']?.file&&d.observed?.vae)line(box,tr('デコードVAE'),d.observed.vae);
+    if(s.mode==='ref'){
+      const codec=d.observed?.codecOpsd,requested=s.refTokens||'full';
+      line(box,tr('参照トークン'),requested==='full'?tr('すべて'):requested==='codec'?'CodecOPSD':'PCRG');
+      if(d.referenceLora){
+        const {file,resolvedFile,strength}=d.referenceLora;
+        savedCheckpoint(box,tr('参照LoRA'),file,d.referenceLora);
+        if(resolvedFile&&resolvedFile!==file)line(box,tr('参照先'),resolvedFile);
+        line(box,tr('強度'),String(strength));
+      }
+      if(requested==='codec'){
+        line(box,tr('参照間引き'),tr(codec?'適用確認':'未確認'));
+        if(codec){
+          line(box,tr('参照画像トークン'),codec.imageKept+' / '+codec.imageTotal);
+          line(box,tr('ガイド動画トークン'),codec.guideKept+' / '+codec.guideTotal);
+        }
+      }
+    }
     line(box,tr('GPU・演算精度'),d.observed?.gpu);
     if(d.attention){
       const a=d.attention;
@@ -507,8 +525,9 @@ async function takeDetails(j){
     if(shift>=0)line(box,'Shift',d.args[shift+1]);
     if(s.mode!=='still'&&s.audio){
       const source=s.audio==='external'?assets.get(s.sound)?.name:s.audio==='forced'?tr('参照素材の音声'):
-        s.audio==='none'?tr('音声なし'):tr('生成音声');
+        s.audio==='none'?tr('音声なし'):generatedAudioLabel(s.audioPreset);
       line(box,tr('音声'),source);
+      if(d.speechClarityApplied)line(box,tr('音声補正'),tr('声を明瞭にする'));
     }
     if(x2){
       const p=presetValues(s);line(box,tr('pi-Flow設定'),'raw t '+p.minRawT+'–'+p.maxRawT+tr(' · 最終ステップ倍率 ')+p.lastStepScale);
@@ -536,7 +555,7 @@ async function takeDetails(j){
   if(j.mode!=='sequence'&&belongs(j,active())){
     box.append(button(tr('この設定を復元'),()=>{const target=active();const {id,projectId,adopted,modeChoices,...fields}=migrateX2Shot(s);
       if(target.mode!==s.mode)delete target.adopted;
-      for(const key of ['requestedSeconds','chunked','manualWeights','extraLoras','method','mask','sound','refTokens','refMegapixels','ratioAsset','shelfRatio','ratioPreset','megapixels','negative','sampler','schedule','videoShift','audioShift','presetSettings','x2Attention','cfg','crf','engineConfig','customTitle','copyCount'])delete target[key];Object.assign(target,{strength:1,autoImageSize:false,followRatio:false,aspect:null},fields);target.schedule=scheduleFor(target);target.engineConfig=libraryFor(target,true);Object.assign(target,relocateModelLibrary(target,cfg.preferences.retiredModelRoots,cfg.paths.defaultModels));if(d.seed!==undefined)target.seed=d.seed;
+      for(const key of ['requestedSeconds','chunked','manualWeights','extraLoras','method','mask','sound','audioPreset','speechClarity','refTokens','codecLora','refMegapixels','ratioAsset','shelfRatio','ratioPreset','megapixels','negative','sampler','schedule','videoShift','audioShift','presetSettings','x2Attention','cfg','crf','engineConfig','customTitle','copyCount'])delete target[key];Object.assign(target,{strength:1,autoImageSize:false,followRatio:false,aspect:null},fields);target.schedule=scheduleFor(target);target.engineConfig=libraryFor(target,true);Object.assign(target,relocateModelLibrary(target,cfg.preferences.retiredModelRoots,cfg.paths.defaultModels));if(d.seed!==undefined)target.seed=d.seed;
       if(target.schedule===longSchedule&&!target.presetSettings?.longBackend)target.presetSettings={...target.presetSettings,longBackend:'tela'};
       persist();drawEditor();$('takeDialog').close();notice(tr('ショットの生成設定を復元しました。'));}));
   }
@@ -956,13 +975,19 @@ function drawSamplerSettings(s){
   }
 }
 const isSoundAsset=asset=>asset?.kind==='audio'||asset?.kind==='video';
+const generatedAudioLabel=preset=>tr(preset==='speech'?'生成音声（発話向け）':'生成音声（標準）');
 function drawAudioSettings(s){
   const select=$('audio'),sound=$('sound');
   select.replaceChildren();
-  opt(select,'generate',tr('生成音声'));
+  opt(select,'generate',generatedAudioLabel('standard'));
+  opt(select,'generate-speech',generatedAudioLabel('speech'));
   opt(select,'external',tr('素材の音声を使う'));
   if(s.audio==='none'){opt(select,'none',tr('保存済み設定（音声なし）'));select.lastElementChild.disabled=true;}
   select.value=s.audio==='forced'?'external':s.audio;
+  if(s.audio==='generate'&&s.audioPreset==='speech')select.value='generate-speech';
+  $('speechClarityField').hidden=s.mode==='still'||s.audio!=='generate';
+  $('speechClarity').checked=s.speechClarity===true;
+  $('speechClarity').title=tr('生成後の声のこもりを軽くし、子音を聞き取りやすくします。');
   $('soundField').hidden=s.mode==='still'||select.value!=='external';
   if($('soundField').hidden)return;
   sound.replaceChildren();opt(sound,'',tr('動画または音声ファイルを選択'));
@@ -983,6 +1008,36 @@ function drawAdvanced(){
   for(const a of assets.values())if(['image','video'].includes(a.kind)&&!project.hiddenMedia.includes(a.id))opt(mask,a.id,a.name);
   mask.value=s.mask||'';
   $('refSizes').hidden=!s.refs?.length;$('refControls').hidden=s.mode==='fl';$('refTokens').closest('.two').hidden=s.mode!=='ref';$('refTokens').value=s.refTokens||'full';$('refSizes').replaceChildren();
+  const codecActive=s.mode==='ref'&&s.refTokens==='codec';
+  $('codecControls').hidden=!codecActive;
+  if(codecActive){
+    const select=$('codecLora'),catalog=catalogs.get(s.engineConfig.modelRoot);
+    const manual=loraRows(s).find(row=>row.file&&row.method==='ref');
+    const choices=(catalog?.loras||[]).filter(file=>/codecopsd/i.test(file)||file===s.codecLora);
+    const defaults=choices.filter(file=>baseName(file).toLowerCase()==='codecopsd_minimax_h3_ref2va');
+    const suggested=manual?.file||(defaults.length===1?defaults[0]:'');
+    modelOptions(select,choices,s.codecLora||'',
+      suggested?tr('自動')+' · '+weightLabel(suggested,catalog?.sizes?.loras?.[suggested]):tr('LoRAを選択'),catalog?.sizes?.loras);
+    select.title=tr('CodecOPSD対応の参照LoRAを適用します。参照素材の重複を減らし、生成を軽くします。');
+    select.onchange=()=>{s.codecLora=select.value;persist();};
+    const status=$('codecStatus');
+    status.textContent=tr('診断中…');
+    const folder=s.engineConfig.modelRoot;
+    const query=new URLSearchParams({folder});
+    if(cfg.preferences.standardEngine)query.set('engine',cfg.preferences.standardEngine);
+    const key=query.toString();
+    if(codecDiagnosis?.key!==key)codecDiagnosis={key,result:api('/api/doctor?'+key)};
+    const diagnosis=codecDiagnosis;
+    void diagnosis.result.then(d=>{
+      if(codecDiagnosis!==diagnosis||active()!==s||s.refTokens!=='codec'||s.engineConfig.modelRoot!==folder)return;
+      status.textContent=tr(d.media?.codec_gazer===true?'利用可':d.media?.codec_gazer===false?'要セットアップ':'未確認');
+      status.title=tr(d.media?.codec_gazer===false?'CodecOPSD対応のTelaエンジンを選択してください。':'CodecOPSD対応状況');
+    }).catch(()=>{
+      if(codecDiagnosis!==diagnosis)return;
+      codecDiagnosis=undefined;
+      if(active()===s&&s.refTokens==='codec')status.textContent=tr('未確認');
+    });
+  }
   if(s.mode==='ref'||s.mode==='still')for(const id of s.refs){const a=assets.get(id);if(a?.kind!=='image')continue;
     const label=el('label','',tr('参照画像の解像度（MP） · ')+a.name),input=el('input');input.type='number';input.min='.01';input.step='.01';input.placeholder=tr('自動');input.value=s.refMegapixels?.[id]??'';
     input.onchange=()=>{s.refMegapixels??={};if(input.value)s.refMegapixels[id]=input.valueAsNumber;else delete s.refMegapixels[id];persist();};label.append(input);$('refSizes').append(label);
@@ -1076,7 +1131,15 @@ function wireEditor(){
     $(id).onchange=()=>{const s=active();s[key]=['cfg','crf'].includes(key)?$(id).valueAsNumber:$(id).value;
       if(key==='refTokens'&&s.refTokens==='full')s.mask='';if(key==='mask'&&s.mask&&(!s.refTokens||s.refTokens==='full'))s.refTokens='pcrg';persist();drawAdvanced();};
   }
-  $('audio').onchange=()=>{active().audio=$('audio').value;persist();drawEditor();};
+  $('audio').onchange=()=>{
+    const s=active(),choice=$('audio').value;
+    if(choice==='generate'||choice==='generate-speech'){
+      const speech=choice==='generate-speech';
+      Object.assign(s,{audio:'generate',audioPreset:speech?'speech':'standard',speechClarity:speech});
+    }else s.audio=choice;
+    persist();drawEditor();
+  };
+  $('speechClarity').onchange=()=>{active().speechClarity=$('speechClarity').checked;persist();};
   $('sound').onchange=()=>{const s=active(),file=$('sound').value;s.audio=file==='@reference'?'forced':'external';s.sound=file==='@reference'?'':file;persist();drawTimeline();drawAdvanced();};
   $('sampler').onchange=()=>{active().sampler=$('sampler').value;persist();drawAdvanced();};
   $('samplingSchedule').onchange=()=>{
@@ -1165,9 +1228,9 @@ function wireStudio(){
   function drawPaths(){
     $('paths').textContent=tr('ショットのモデルフォルダー　')+active().engineConfig.modelRoot+tr('\n出力　')+cfg.paths.outputs+tr('\n素材　')+cfg.paths.media;
   }
-  function showSetup(selectEngine){
+  function showSetup(selectEngine,initialReview){
     openSetupPanel($('settingsDialog'),api,{
-      selectEngine,onEngineChanged:drawEngineOptions,
+      selectEngine,initialReview,onEngineChanged:drawEngineOptions,
       modelRoot:active().engineConfig.modelRoot,
       onWeightsInstalled:async root=>{
         await scanLibrary(root);
@@ -1177,11 +1240,14 @@ function wireStudio(){
   }
   const engineMenu=$('engineMenu');
   function drawEngineOptions(selection){
+    const changed=cfg.preferences.standardEngine!==selection.id;
+    cfg.preferences.standardEngine=selection.id;
+    const engineLabel=option=>'Tela v'+option.version+(option.id==='tela058-codec'?' · CodecOPSD':'');
     const current=selection.options.find(option=>option.id===selection.id);
-    $('engineVersionLabel').textContent=current?'Tela v'+current.version:'Tela';
+    $('engineVersionLabel').textContent=current?engineLabel(current):'Tela';
     const menu=$('engineOptions');menu.replaceChildren();
     for(const option of selection.options){
-      const title=(option.id==='custom'?tr('手動指定')+' · ':'')+'Tela v'+option.version;
+      const title=(option.id==='custom'?tr('手動指定')+' · ':'')+engineLabel(option);
       const item=button(title+(option.ready?'':' · '+tr('未導入')),guarded(async()=>{
         if(!option.ready){engineMenu.hidePopover();showSettings(option.id);return;}
         const state=await api('/api/setup/engine',{id:option.id});
@@ -1193,6 +1259,7 @@ function wireStudio(){
       item.disabled=option.ready&&option.id===selection.id;
       menu.append(item);
     }
+    if(changed)drawAdvanced();
   }
   const refreshEngines=guarded(async()=>drawEngineOptions(await api('/api/setup/engine')));
   engineMenu.addEventListener('beforetoggle',event=>{
@@ -1212,10 +1279,39 @@ function wireStudio(){
     if(view)preview(view.kind,view.id);else previewShot();
     refreshResident();
   }
-  function showSettings(engine){
+  function showSettings(engine,initialReview){
     editing={};showLibrarySettings(cfg.preferences);$('prefBudget').value=cfg.preferences.budget;
-    drawPaths();showSetup(engine);$('settingsDialog').showModal();refreshResident();
+    drawPaths();showSetup(engine,initialReview);$('settingsDialog').showModal();refreshResident();
   }
+  async function offerCodecSetup(automatic){
+    const shot=active(),folder=shot.engineConfig.modelRoot;
+    const key='tela-studio-codec-setup-v1:'+folder;
+    if(automatic&&localStorage.getItem(key))return;
+    const [state,diagnosis]=await Promise.all([
+      api('/api/setup/status?modelRoot='+encodeURIComponent(folder)),
+      api('/api/doctor?folder='+encodeURIComponent(folder)).catch(()=>null)
+    ]);
+    if(shot!==active()||shot.refTokens!=='codec'||shot.engineConfig.modelRoot!==folder)return;
+    const codecId='tela058-codec',codecModel='loras/codecopsd_minimax_h3_ref2va.safetensors';
+    const activate=diagnosis?.media?.codec_gazer===true?null:codecId;
+    const ids=activate?[codecId]:[];
+    if(!state.tools.ffmpeg||!state.tools.ffprobe)ids.push('ffmpeg');
+    const hasLora=shot.codecLora||loraRows(shot).some(row=>row.file&&row.method==='ref')||
+      catalogs.get(folder)?.loras.some(file=>baseName(file).toLowerCase()==='codecopsd_minimax_h3_ref2va')||
+      state.models.some(model=>model.id===codecModel&&model.present);
+    const modelIds=hasLora?[]:[codecModel];
+    if(!ids.length&&!modelIds.length){
+      if(!automatic)showSettings(codecId);
+      return;
+    }
+    if($('settingsDialog').open)return;
+    localStorage.setItem(key,'1');
+    showSettings(activate||undefined,{ids,modelIds,activate});
+  }
+  $('codecSetup').onclick=guarded(()=>offerCodecSetup(false));
+  $('refTokens').addEventListener('change',guarded(event=>{
+    if(event.target.value==='codec')return offerCodecSetup(true);
+  }));
   $('settingsOpen').onclick=()=>showSettings();
   $('language').onchange=()=>{
     const choice=$('language').value;

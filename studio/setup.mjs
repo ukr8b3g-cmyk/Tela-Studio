@@ -35,7 +35,7 @@ function ready(root,id) {
 }
 export function runtimeStatus(root) {
   return Object.entries(manifest.packages).map(([id,p])=>({
-    id,version:p.version,ready:ready(root,id),bytes:p.bytes,archive:p.archive,directory:runtimeDir(root,id)
+    id,version:p.version,ready:ready(root,id),bytes:p.bytes,archive:p.archive,license:p.license,directory:runtimeDir(root,id)
   }));
 }
 
@@ -163,15 +163,21 @@ export class RuntimeSetup {
         const unpack=path.join(stage,id);
         await run('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(setupDir,'expand.ps1'),'-Archive',archive,'-Destination',unpack],{windowsHide:true,signal});
         const candidate=path.join(unpack,p.prefix||'');
+        let env=process.env;
         if(p.requires) {
           const source=runtimeDir(this.root,p.requires);
-          for(const dll of ['cudart64_12.dll','cublasLt64_12.dll'])await fsp.copyFile(path.join(source,'bin',dll),path.join(candidate,'bin',dll));
-          await fsp.cp(path.join(source,'assets'),path.join(candidate,'assets'),{recursive:true});
+          if(p.reuseDependencyBins){
+            env={...env,PATH:[path.join(source,'bin'),env.PATH].join(path.delimiter)};
+            for(const name of ['assets','presets'])await fsp.cp(path.join(source,name),path.join(candidate,name),{recursive:true});
+          }else{
+            for(const dll of ['cudart64_12.dll','cublasLt64_12.dll'])await fsp.copyFile(path.join(source,'bin',dll),path.join(candidate,'bin',dll));
+            await fsp.cp(path.join(source,'assets'),path.join(candidate,'assets'),{recursive:true});
+          }
         }
         op.state='checking';
         if(!p.required.every(name=>isFile(path.join(candidate,name))))throw Error('Missing files in '+p.archive);
         for(const rel of p.required.filter(name=>name.endsWith('.exe'))) {
-          await run(path.join(candidate,rel),[id==='ffmpeg'?'-version':'--version'],{windowsHide:true,signal,timeout:15000});
+          await run(path.join(candidate,rel),[id==='ffmpeg'?'-version':'--version'],{windowsHide:true,signal,timeout:15000,env});
         }
         signal.throwIfAborted();
         const dest=runtimeDir(this.root,id);

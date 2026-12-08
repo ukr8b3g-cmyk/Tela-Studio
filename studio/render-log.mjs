@@ -10,6 +10,7 @@ export function inspectRenderLog(text){
   const capture = pattern => pattern.exec(text)?.[1]?.trim() || null;
   const phase = phases.findLastIndex(([,pattern])=>pattern.test(text));
   const seconds = capture(/total=([\d.]+)s/);
+  const codec = /\bcodec_opsd\b[^\r\n]*?gaze_ms=([\d.]+) sheet=(\d+)\/(\d+) guide=(\d+)\/(\d+) text=(\d+) total_rows=(\d+)/.exec(text);
   return {
     model:capture(/\bweights[ \t]+(.+?) *\|/) || capture(/loaded_checkpoint (.+)/),
     lora:capture(/\bLoRAs[ \t]+([^\r\n]+)/),
@@ -17,6 +18,7 @@ export function inspectRenderLog(text){
     version:capture(/\bsfumato\s*-\s*tela v(\d+\.\d+\.\d+)\b/),
     gpu:capture(/\bgpu[ \t]+([^\r\n]+)/),
     renderMs:seconds?Math.round(Number(seconds)*1000):null,
+    codecOpsd:codec?{gazeMs:+codec[1],imageKept:+codec[2],imageTotal:+codec[3],guideKept:+codec[4],guideTotal:+codec[5],promptRows:+codec[6],totalRows:+codec[7]}:undefined,
     phase:phase+1, label:phases[phase][0], phases:phases.length
   };
 }

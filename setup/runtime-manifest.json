@@ -95,6 +95,22 @@
       ],
       "license": "https://github.com/sfumato-ai/tela/blob/v0.5.8/LICENSE",
       "unpackedBytes": 1075974120
+    },
+    "tela058-codec": {
+      "version": "0.5.8",
+      "archive": "Tela-CodecOPSD-v0.5.8-win-sm120-cu128.zip",
+      "url": "https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.6/Tela-CodecOPSD-v0.5.8-win-sm120-cu128.zip",
+      "bytes": 18280208,
+      "sha256": "0daf88996e6381673aed6b238ea0fd2d3b5224e9b1ec163c65ff562670498e70",
+      "requires": "tela058",
+      "reuseDependencyBins": true,
+      "required": ["bin/tela.exe"],
+      "platform": "win32",
+      "arch": "x64",
+      "gpuTargets": ["sm120"],
+      "features": ["codecopsd"],
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.5.8/LICENSE",
+      "unpackedBytes": 52204075
     }
   }
 }

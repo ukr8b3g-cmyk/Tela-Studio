@@ -12,6 +12,7 @@ import {spawn, execFile, execFileSync} from 'node:child_process';
 import {promisify} from 'node:util';
 import {randomUUID,randomInt} from 'node:crypto';
 import {inspectRenderLog,nativeAttentionPlan,nativeAttentionResult} from './render-log.mjs';
+import {generatedAudioArgs,usesSpeechClarity} from './generated-audio.mjs';
 import {Resident,servePlan} from './resident.mjs';
 import {longSchedule,longModel,longBackendFor,dwdBackendFor,longLabel,longWindows,dwdRuntimeHint} from './continuation.js';
 import {pipeline} from 'node:stream/promises';
@@ -69,6 +70,8 @@ const models = process.env.TELA_MODELS || path.join(dataRoot, 'models');
 const cache = path.join(dataRoot, 'cache');
 const executable=process.platform==='win32'?'tela.exe':'tela';
 const defaultEngine='tela058';
+const codecEngine='tela058-codec';
+const codecExecutable=managedBin(codecEngine,executable);
 const defaultBackend='serve';
 const legacyEngine=process.env.TELA_BIN||existingOr(path.join(root,'engine','v0.4.38','bin',executable),path.join(root,'engine','bin',executable));
 const legacyNvfp4=process.env.TELA_NVFP4_BIN||path.join(root,'engine','nvfp4','bin',executable);
@@ -305,9 +308,30 @@ function adapterWeight(library,name){
   return weight(library,group,name);
 }
 function runtimeFor(args,engine){
+  if(engine===codecEngine)return codecExecutable;
   if(engine==='tela058')return managedBin(engine,executable);
   if(engine==='custom'){if(!customEngine)fail('Configured Tela executable is unavailable');return customEngine;}
   return args.includes('text=nvfp4a8')&&legacyNvVersion==='0.4.38'?legacyNvfp4:fixedEngine();
+}
+function runtimeEnv(runtime){
+  if(runtime!==codecExecutable)return process.env;
+  // The CodecOPSD add-on uses the CUDA DLLs installed by the standard runtime.
+  return {...process.env,PATH:[path.dirname(managedBin('tela058',executable)),process.env.PATH].join(path.delimiter)};
+}
+async function engineDoctor(runtime,library){
+  try{
+    const {stdout}=await exec(runtime,['doctor','--json','--models',library],{
+      cwd:root,windowsHide:true,timeout:10000,env:{...runtimeEnv(runtime),TELA_CACHE:cache}
+    });
+    return JSON.parse(stdout);
+  }catch(error){
+    // Doctor uses status 1 for findings such as an empty model folder.
+    if(error.code===1&&error.stdout?.trimStart().startsWith('{')){
+      const report=JSON.parse(error.stdout);
+      if(report.ok===false&&report.media)return report;
+    }
+    throw error;
+  }
 }
 function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   if (!['fl','ref','still'].includes(s.mode)) fail('生成モードを選んでください。');
@@ -351,7 +375,22 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   }
   if(s.attentionPrecision==='fp4')args.push('--quant','attn=fp4');
   if(!Number.isFinite(s.cfg??1))fail('CFGを確認してください。');
-  for(const l of (dwd||long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file)){
+  const loras=(dwd||long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file);
+  if(s.mode==='ref'&&s.refTokens==='codec'){
+    const referenceLoras=loras.filter(l=>l.method==='ref');
+    if(s.codecLora){
+      const selected=weight(library,'loras',s.codecLora);
+      if(!referenceLoras.length)loras.push({file:selected,strength:1,method:'ref'});
+      else if(!referenceLoras.some(l=>fs.realpathSync(weight(library,'loras',l.file))===fs.realpathSync(selected)))
+        fail('CodecOPSD用の参照LoRAを1つ選択してください。');
+    }else if(!referenceLoras.length){
+      const candidates=scan(library,'loras').filter(file=>path.basename(file).toLowerCase()==='codecopsd_minimax_h3_ref2va.safetensors');
+      if(candidates.length===1)loras.push({file:candidates[0],strength:1,method:'ref'});
+    }
+    const effective=loras.filter(l=>l.method==='ref');
+    if(effective.length!==1||(effective[0].strength??1)<=0)fail('CodecOPSD用の参照LoRAを1つ選択してください。');
+  }
+  for(const l of loras){
     const strength=l.strength??1,method=l.method||'branch';
     if(!Number.isFinite(strength)||!['branch','fold','ref'].includes(method))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',weight(library,'loras',l.file)+':'+strength+':'+method);
@@ -474,14 +513,18 @@ async function paddedInputs(s,frame,dir,signal,temporary){
   return prepared;
 }
 async function finishSourceVideo(input,output,frame,s,signal){
-  const {width,height,left,top}=frame;
-  const long=trimVideo(s);
+  const {width,height,left,top}=frame??s;
+  const long=frame&&trimVideo(s);
   const sar=long&&s.followRatio&&s.aspect?s.aspect.width*height/(s.aspect.height*width):1;
   if(input!==output){
-    await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?',
+    const crop=frame&&(long||width!==frame.renderWidth||height!==frame.renderHeight);
+    const videoArgs=crop?[
       '-vf','crop='+width+':'+height+':'+left+':'+top+':exact=1,setsar='+sar+':max=65535'+(long?',trim=end_frame='+s.frames+',setpts=PTS-STARTPTS':''),
-      ...(long?['-t',(s.frames/24).toFixed(6)]:[]),
-      '-c:v','libx264','-crf',String(s.crf??16),'-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',output],
+      '-c:v','libx264','-crf',String(s.crf??16),'-pix_fmt','yuv420p'
+    ]:['-c:v','copy'];
+    const durationArgs=long||usesSpeechClarity(s)?['-t',(s.frames/24).toFixed(6)]:[];
+    await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?',
+      ...durationArgs,...videoArgs,...generatedAudioArgs(s),'-movflags','+faststart',output],
       {windowsHide:true,signal});
   }
   const {stdout}=await exec(mediaCommand('ffprobe'),['-v','error','-show_streams','-of','json',output],{windowsHide:true,signal});
@@ -511,6 +554,7 @@ function renderRequest(raw){
 async function enqueue(shots) {
   if(!Array.isArray(shots)||!shots.length) fail('ショットを追加してください。');
   const dimensionReads=new Map();
+  const codecChecks=new Map();
   const standardEngine=preferences.standardEngine||defaultEngine;
   const outputDir=outputFolder(preferences);
   const batch=await Promise.all(shots.map(async raw=>{
@@ -521,6 +565,12 @@ async function enqueue(shots) {
     const requestedSize={width:s.width,height:s.height};
     const sourceFrame=await planSourceFrame(s,dimensionReads);
     makeArgs(renderShot(s,sourceFrame),jobDir(id));
+    if(s.mode==='ref'&&s.refTokens==='codec'){
+      const library=s.engineConfig.modelRoot;
+      if(!codecChecks.has(library))codecChecks.set(library,engineDoctor(runtimeFor([],standardEngine),library));
+      const diagnosis=await codecChecks.get(library);
+      if(diagnosis.media?.codec_gazer===false)fail('CodecOPSD対応のTelaエンジンを選択してください。');
+    }
     return {id,outputDir,standardEngine,backend:preferences.backend??defaultBackend,created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry:s.mode==='still'?undefined:videoGeometry(s,sourceFrame),seedUsed:s.seed===-1?randomInt(2147483648):s.seed};
   }));
   for(const j of batch){
@@ -570,12 +620,13 @@ async function run(){
       const dir=jobDir(j.id),temporary=[]; let log,attentionPlan;
       const {sourceFrame}=j;
       const padded=sourceFrame&&(trimVideo(j.shot)||sourceFrame.width!==sourceFrame.renderWidth||sourceFrame.height!==sourceFrame.renderHeight);
+      const speechClarity=usesSpeechClarity(j.shot);
       try{
         j.state='running';j.started=Date.now(); jobSave(j);
         const joining=j.shot.mode==='sequence';
         const resultFile=path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4');
-        const renderFile=padded?path.join(dir,j.shot.mode==='still'?'render-grid.png':'render-grid.mp4'):resultFile;
-        if(padded)temporary.push(renderFile);
+        const renderFile=padded||speechClarity?path.join(dir,j.shot.mode==='still'?'render-grid.png':'render-grid.mp4'):resultFile;
+        if(renderFile!==resultFile)temporary.push(renderFile);
         const raster=new AbortController();
         const audioVideo=j.shot.audio==='external'&&assets.get(j.shot.sound)?.kind==='video';
         if(padded||audioVideo)current={id:j.id,cancel:()=>raster.abort()};
@@ -588,12 +639,17 @@ async function run(){
         const s=renderShot(j.shot,sourceFrame);
         if(!joining)attentionPlan=nativeAttentionPlan(s);
         const args=joining?await joinArgs(j):makeArgs({...s,seed:j.seedUsed??s.seed},dir,prepared,attentionPlan);
-        if(padded)args[args.length-1]=renderFile;
+        if(renderFile!==resultFile)args[args.length-1]=renderFile;
         const serving=!joining&&j.backend==='serve';
         const hud=!joining&&!serving&&j.progress==='steps'&&!trimVideo(s);
         if(hud)args.splice(1,0,'--preview','on');
         const dwdB=usesDwdB(s);
         const runtime=dwdB?dwdWindowExe:runtimeFor(args,j.standardEngine);
+        if(!joining&&args.includes('--ref-tokens')&&s.refTokens==='codec'){
+          const referenceLora=args.filter((_,i)=>args[i-1]==='--lora').find(value=>value.endsWith(':ref'));
+          const [,file,strength]=/^(.*):([^:]+):ref$/.exec(referenceLora);
+          j.referenceLora={...checkpointInfo(file),resolvedFile:fs.realpathSync(file),strength:Number(strength),method:'ref'};
+        }
         if(s.schedule===longSchedule||standardWindows(s))j.continuation=args.includes('--window-frames')?'tela':'none';
         if(s.schedule===dwdSchedule){
           j.continuation=dwdB?'tela':'none';
@@ -610,15 +666,16 @@ async function run(){
         if(serving){
           if(j.state==='cancelled')continue;
           const plan=servePlan(args,j.shot), controller=new AbortController();
+          if(j.referenceLora)plan.referenceLoraTarget=j.referenceLora.resolvedFile;
           current={id:j.id,cancel:()=>controller.abort()};
           j.request=plan.body;j.args=['serve',...plan.options];jobSave(j);
           j.resident=await resident.render(plan,j.shot.engineConfig.modelRoot,controller.signal,
-            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime);
+            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,runtimeEnv(runtime));
           j.args=j.resident.args;
         }else{
-          if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args);jobSave(j);}
+          if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args,runtimeEnv(runtime));jobSave(j);}
           if(j.state==='cancelled')continue;
-          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...process.env,TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:'text'}});
+          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...runtimeEnv(runtime),TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:'text'}});
           if(hud)captureHud(child.stderr,line=>fs.writeSync(log,line+'\n'),event=>{j.live=event;});
           current={id:j.id,cancel:()=>child.kill()};
           code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});
@@ -628,13 +685,14 @@ async function run(){
             const diagnostic=!joining&&code!==0?recentLogs(j.id).trimEnd().split(/\r?\n/).findLast(line=>/^tela: /i.test(line)):'';
             throw Error(diagnostic||'Tela exit '+code);
           }
-          if(sourceFrame){
+          if(sourceFrame||speechClarity){
             current={id:j.id,cancel:()=>raster.abort()};
             if(j.shot.mode==='still'){
               const {width,height,left,top}=sourceFrame;
               await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
             }else await finishSourceVideo(renderFile,resultFile,sourceFrame,j.shot,raster.signal);
             if(j.state==='cancelled')continue;
+            if(speechClarity)j.speechClarityApplied=true;
           }
           try{j.outputName=await publishOutput(j,resultFile);}
           catch(e){j.exportError=e.message;}
@@ -647,7 +705,7 @@ async function run(){
       finally{
         if(log!==undefined)fs.closeSync(log);
         for(const file of temporary)fs.rmSync(file,{force:true});
-        if(sourceFrame&&j.state!=='done')fs.rmSync(path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4'),{force:true});
+        if((sourceFrame||speechClarity)&&j.state!=='done')fs.rmSync(path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4'),{force:true});
         current=null;j.ended=Date.now();
         if(j.backend!=='comfy'&&j.shot.mode!=='sequence'){
           const report=logSample(j.id);
@@ -713,7 +771,7 @@ function summary(j){
   return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
 }
 function engineSelection(assets=runtimeStatus(dataRoot)){
-  const official=assets.filter(({id})=>id==='tela'||id==='tela058');
+  const official=assets.filter(({id})=>id==='tela'||id==='tela058'||id===codecEngine);
   const options=official.map(a=>({id:a.id,version:a.version,ready:a.id==='tela'?fs.existsSync(fixedEngine()):a.ready}));
   options.sort((a,b)=>Number(b.id===defaultEngine)-Number(a.id===defaultEngine));
   if(customEngine)options.push({id:'custom',version:customEngine===legacyEngine?legacyVersion:legacyNvVersion,ready:true});
@@ -735,6 +793,7 @@ const server=http.createServer(async(req,res)=>{
         source:path.relative(path.join(dataRoot,'runtime','node',process.versions.node),path.dirname(process.execPath))?'path':'studio'};
       const assets=runtimeStatus(dataRoot),selection=engineSelection(assets);
       return reply({assets,tools,toolInfo:{node,...toolInfo},vcRuntime:vcRuntimeStatus(),engine:selection.id,defaultEngine,
+        engineOptions:selection.options,
         engineReady:selection.options.some(option=>option.id===selection.id&&option.ready),
         customEngine,customVersion:customEngine===legacyEngine?legacyVersion:legacyNvVersion,fixedFile:fixedEngine(),fixedAvailable:fs.existsSync(fixedEngine()),models:availableModels(setupLibrary),modelRoot:setupLibrary,operation:setup.active||null});
     }
@@ -809,8 +868,10 @@ const server=http.createServer(async(req,res)=>{
     if(post&&p==='/api/open-output'){const folder=outputFolder(preferences);fs.mkdirSync(folder,{recursive:true});await reveal(folder);return reply({ok:true});}
     if(post&&p==='/api/settings')return reply(savePreferences(await jsonBody(req)));
     if(!post&&p==='/api/doctor'){
-      const {stdout}=await exec(runtimeFor([],preferences.standardEngine||defaultEngine),['doctor','--json','--models',directory(u.searchParams.get('folder')||preferences.modelRoot||models)],{cwd:root,windowsHide:true,env:{...process.env,TELA_CACHE:cache}});
-      return reply(JSON.parse(stdout));
+      const selection=engineSelection();
+      const id=u.searchParams.get('engine')||selection.id;
+      if(!selection.options.some(option=>option.id===id&&option.ready))fail('Invalid engine');
+      return reply(await engineDoctor(runtimeFor([],id),directory(u.searchParams.get('folder')||preferences.modelRoot||models)));
     }
     if(!post&&p==='/api/jobs')return reply([...jobs.values()].reverse().sort((a,b)=>b.created-a.created).map(summary));
     if(post&&p==='/api/sequence')return reply(sequence(await jsonBody(req)));
@@ -842,7 +903,7 @@ const server=http.createServer(async(req,res)=>{
       if(!post&&action==='filmstrip'&&j.state==='done'&&['fl','ref'].includes(j.shot.mode))return serveFile(req,res,await thumbnail(j,true),'image/jpeg');
       if(post&&action==='folder'){await reveal(j.exported&&fs.existsSync(j.exported)?path.dirname(j.exported):path.dirname(resultPath(j)));return reply({ok:true});}
       if(!post&&action==='thumbnail'&&j.state==='done')return serveFile(req,res,await thumbnail(j),'image/jpeg');
-      if(!post&&action==='details')return reply({comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
+      if(!post&&action==='details')return reply({comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,referenceLora:j.referenceLora,speechClarityApplied:j.speechClarityApplied,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
       if(!post&&action==='log')return reply({text:recentLogs(id)});
       if(!post&&action==='result'&&j.state==='done')return serveFile(req,res,resultPath(j),j.shot.mode==='still'?'image/png':'video/mp4');
       if(post&&action==='cancel'&&['running','waiting'].includes(j.state)){j.state='cancelled';if(current?.id===id)current.cancel();jobSave(j);return reply({ok:true});}

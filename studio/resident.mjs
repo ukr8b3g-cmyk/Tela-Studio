@@ -98,8 +98,8 @@ export class Resident {
     if(!w.stopping){w.stopping=true;w.child.kill();}
     return w.closed;
   }
-  async render(plan,modelRoot,signal,log,onState,exe=this.exe){
-    const key=JSON.stringify([exe,plan.options]);
+  async render(plan,modelRoot,signal,log,onState,exe=this.exe,env=process.env){
+    const key=JSON.stringify([exe,plan.options,plan.referenceLoraTarget]);
     if(this.worker?.freeing)await this.worker.freeing.catch(()=>{});
     if(this.worker?.stopping||this.worker?.key!==key)await this.stop();
     signal.throwIfAborted();
@@ -108,9 +108,9 @@ export class Resident {
     if(!w){
       const port=await privatePort();signal.throwIfAborted();
       const args=['serve','--listen','127.0.0.1:'+port,...plan.options];
-      const componentFiles=await snapshotComponents(exe,args);signal.throwIfAborted();
+      const componentFiles=await snapshotComponents(exe,args,env);signal.throwIfAborted();
       const child=spawn(exe,args,{cwd:this.cwd,windowsHide:true,stdio:['ignore','pipe','pipe'],
-        env:{...process.env,TELA_MODELS:modelRoot,TELA_CACHE:this.cache}});
+        env:{...env,TELA_MODELS:modelRoot,TELA_CACHE:this.cache}});
       w={child,port,key,args,componentFiles,log,loadLines:[]};this.worker=w;
       let listening,failed;
       w.ready=new Promise((res,rej)=>{listening=res;failed=rej;});

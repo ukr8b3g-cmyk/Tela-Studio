@@ -1,10 +1,10 @@
 import {locale} from './locale.js';
 
-export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngineChanged,selectEngine}={}){
+export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngineChanged,selectEngine,initialReview}={}){
   const previous=dialog.querySelector('[data-runtime-setup]');
-  const wasOpen=selectEngine?true:previous?.open??true;
+  const wasOpen=selectEngine||initialReview?true:previous?.open??true;
   let downloadOpen=previous?.querySelector('[data-weight-downloads]')?.open??false;
-  let targetRoot=(dialog.open?previous?.dataset.modelRoot:null)||modelRoot;
+  let targetRoot=initialReview?modelRoot:(dialog.open?previous?.dataset.modelRoot:null)||modelRoot;
   previous?.remove();
   const panel=document.createElement('details');
   panel.dataset.runtimeSetup='';
@@ -31,7 +31,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     panel.dataset.modelRoot=state.modelRoot;
     box.replaceChildren();
     const assets=new Map(state.assets.map(a=>[a.id,a]));
-    const name=id=>({custom:t('手動指定','Custom')+' · Tela '+state.customVersion,tela:'Tela v0.4.38',tela058:'Tela v0.5.8',ffmpeg:'FFmpeg + FFprobe',dwd:t('旧DWD用 Tela B','Tela B for legacy DWD')})[id]||id;
+    const name=id=>({custom:t('手動指定','Custom')+' · Tela '+state.customVersion,tela:'Tela v0.4.38',tela058:'Tela v0.5.8','tela058-codec':'Tela v0.5.8 · CodecOPSD',ffmpeg:'FFmpeg + FFprobe',dwd:t('旧DWD用 Tela B','Tela B for legacy DWD')})[id]||id;
     if(state.vcRuntime.state!=='unsupported'){
       const runtime=state.vcRuntime;
       const label='Microsoft Visual C++ (x64)';
@@ -59,8 +59,8 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     }
     const label=add('label',t('通常生成のエンジン','Standard generation engine'),box);
     const engine=add('select','',label);
-    const ready=id=>id==='custom'?!!state.customEngine:id==='tela'?state.fixedAvailable:assets.get(id)?.ready;
-    for(const id of ['tela058','tela',...(state.customEngine?['custom']:[])]){
+    const ready=id=>state.engineOptions.find(option=>option.id===id)?.ready;
+    for(const {id} of state.engineOptions){
       const installed=ready(id);
       engine.add(new Option(name(id)+(id===state.defaultEngine?t('（初期値）',' (default)'):'')+(installed?'':t('・未導入',' · not installed')),id));
     }
@@ -141,17 +141,23 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
       const folder=library.value.trim();
       const plan=await api('/api/setup/plan',{assets:ids,modelIds,offline:offline.value.trim(),modelRoot:folder,repair});
       if(!panel.isConnected||version!==reviewVersion)return;
-      if(modelIds.length){
+      if(modelIds.length||ids.includes('tela058-codec')){
         add('p',t('選んだファイルをダウンロードしますか？','Download the selected files?')+' '+size(plan.bytes),confirmBox);
         const files=add('ul','',confirmBox);
         for(const item of plan.assets){
-          const file=item.id.split('/').at(-1);
+          const file=item.model?item.id.split('/').at(-1):name(item.id);
           const sizeLabel=item.existing?t('既存ファイルを確認','Check existing file'):size(item.bytes);
-          add('li',file+' · '+sizeLabel,files).title=item.directory;
+          const row=add('li',file+' · '+sizeLabel,files);
+          add('div',item.directory,row).style.overflowWrap='anywhere';
+          if(item.license){
+            const link=add('a',t('利用条件','License'),row);
+            link.href=item.license;link.target='_blank';link.rel='noopener';
+          }
         }
-        add('small',folder||state.modelRoot,confirmBox).style.overflowWrap='anywhere';
       }else add('p',plan.assets.map(a=>name(a.id)+' → '+a.directory).join(' / ')+' · '+Math.round(plan.bytes/1048576)+' MiB',confirmBox);
-      button(confirmBox,t(modelIds.length?'ダウンロード':'インストールを実行',modelIds.length?'Download':'Install'),async()=>{
+      const download=modelIds.length||ids.includes('tela058-codec');
+      const label=!plan.bytes&&activate?t('この版に切替','Use this version'):download?t('ダウンロード','Download'):t('インストールを実行','Install');
+      button(confirmBox,label,async()=>{
         const op=await api('/api/setup/apply',{planId:plan.id});
         if(modelIds.length)targetRoot=folder||state.modelRoot;
         await watch(op,activate,modelIds.length?targetRoot:null,ids.includes('dwd'));
@@ -175,6 +181,12 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
       }finally{cancel.remove();if(panel.isConnected)await draw();}
     }
     if(state.operation)await watch(state.operation,null);
+    else if(initialReview){
+      const {ids,modelIds,activate}=initialReview;
+      initialReview=null;
+      await review(ids,modelIds,activate);
+      confirmBox.scrollIntoView({block:'nearest'});
+    }
   }
   panel.open=wasOpen;
   draw().catch(e=>{status.textContent=e.message;});
