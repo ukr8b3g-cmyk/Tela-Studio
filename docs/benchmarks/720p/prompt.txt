@@ -1,7 +1,0 @@
-For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
-
-integrated_multimodal_description: [Shot 1] One continuous 2D cel-animated close-up of the woman in the reference. Her red eyes, dark braided hair, golden ornament, and red ribbons frame her face against the pale background. The framing holds at eye level with the face as the focus. Her pupils turn gently toward the viewer, she blinks naturally once, and a few strands of her fringe and the tips of her ribbons sway lightly. She makes brief eye contact and smiles. Starting shortly after the opening, she says naturally in one flowing line: <d>[English] Hello there! I'm glad you're here. Let's take a little break together.</d> Let the final words finish before the end, then hold her small, warm smile. Preserve the clean dark outlines, flat cel shading, and simple bright palette of the illustration.
-
-overall_soundscape: A clear, warm speaking voice in the foreground, with quiet room tone and a tiny rustle timed to the ribbon movement.
-
-non_diegetic_music: Sparse, soft piano underneath, with the spoken words clearly audible throughout.

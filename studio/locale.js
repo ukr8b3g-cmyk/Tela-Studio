@@ -2,6 +2,8 @@ import english from './en.js';
 
 let language='ja';
 const labels={
+  sampler:['ノイズを除く計算方法です。Pika H3 Flexの標準設定ではLCMを選びます。','Select the denoising method. Pika H3 Flex uses LCM in its standard setup.'],
+  samplingSchedule:['各ステップで残すノイズの量を決めます。「ステップ数・Shiftから計算」は、入力した値を使ってTelaが計算します。','Determines the noise level at each step. Tela can calculate these levels from the step count and Shift you enter.'],
   language:['自動ではWindowsのロケールを使用します。日本語以外は英語で表示します。','Auto follows the Windows locale. English is used for other locales.'],
   historyOpen:['保存済みの生成結果と使用設定を確認します。','View saved results and the settings used.'],
   settingsOpen:['表示言語、保存先、実行方式を設定します。','Change the language, output folder and execution mode.'],
@@ -19,7 +21,7 @@ const labels={
   libraryBoundary:['ドラッグして素材棚の幅を変更','Drag to resize the media library'],
   editorBoundary:['ドラッグしてショット編集の幅を変更','Drag to resize the shot editor'],
   timelineBoundary:['ドラッグしてタイムラインの高さを変更','Drag to resize the timeline'],
-  sizeSummary:['出力する動画や画像の幅と高さをピクセルで表示します。開くと指定を変更できます。','Shows the output dimensions in pixels. Open to change them.'],
+  sizeDetailsButton:['幅・高さ、素材の比率、動画の保存品質を設定します。','Set output dimensions, the source aspect ratio and video quality.'],
   size:['ピクセル寸法、素材比率への追従、カスタムを切り替えます。','Choose pixel dimensions, match the source ratio or use a custom size.'],
   megapixels:['縦横比を保ったまま総画素数を指定します。1 MPは約100万画素です。','Set the total pixel count while keeping the aspect ratio. One megapixel is about one million pixels.'],
   ratioPreset:['出力の縦横比を選びます。','Choose the output aspect ratio.'],
@@ -27,16 +29,16 @@ const labels={
   applyAspect:['選んだ素材の縦横比を出力に反映します。','Match the output to the selected media’s aspect ratio.'],
   width:['保存する幅をピクセルで指定します。','Set the output width in pixels.'],
   height:['保存する高さをピクセルで指定します。','Set the output height in pixels.'],
-  prompt:['被写体、動き、カメラ、音を記述します。','Describe the subject, movement, camera and sound.'],
+  prompt:['被写体、動き、カメラ、音を記述します。空欄でも生成できます。','Describe the subject, movement, camera and sound. You can also leave this blank.'],
   model:['このショットの生成モデルを選びます。','Choose the generation model for this shot.'],
   lora:['このショットのモデルに追加するLoRAを選びます。','Choose the LoRA to apply to this shot’s model.'],
   strength:['LoRAの効き具合を指定します。','Set the LoRA weight.'],
   primaryMethod:['LoRAの適用方式を選びます。','Choose how to apply the LoRA.'],
   steps:['生成のサンプリング回数です。プリセットにより指定数の制約があります。','Set the number of sampling steps. Some presets require a specific step count.'],
-  seed:['同じ条件を再現するための整数です。−1で生成ごとにランダムになります。','Use an integer for reproducibility. Use −1 to randomize each generation.'],
-  budget:['Telaが使用するVRAMの上限を指定します。','Set the VRAM budget for Tela.'],
+  seed:['同じ条件を再現するための整数です。空欄または−1で生成ごとにランダムになります。','Use an integer for reproducibility. Leave it blank or use −1 to randomize each generation.'],
+  budget:['TelaのVRAM上限です。auto、10gb、7230mbなどを入力できます。','Set Tela’s VRAM limit. Enter auto, 10gb, or 7230mb, for example.'],
+  prefBudget:['新規ショットのVRAM上限です。auto、10gb、7230mbなどを入力できます。','Set the default VRAM limit for new shots. Enter auto, 10gb, or 7230mb, for example.'],
   audio:['音声を新規生成するか、素材の音声を使うかを選びます。','Choose generated audio or audio from your media.'],
-  schedule:['デノイズを進めるスケジュールを選びます。','Choose the denoising schedule.'],
   nativeAttention:['自動ではTelaがGPUに合わせて精度を選びます。','Auto lets Tela select the precision for your GPU.'],
   backend:['モデルを生成ごとに起動するか、メモリに保持するかを選びます。','Choose whether to start Tela per shot or keep models loaded.'],
   idleMinutes:['生成のない時間が続くとVRAMを解放します。0は無効です。','Release VRAM after this many idle minutes. Set 0 to disable.'],
@@ -131,6 +133,7 @@ function helpFor(root){
     if(explicit){node.title=explicit[language==='ja'?0:1];if(node.id==='durationMenu'||node.matches('[role="separator"]'))node.setAttribute('aria-label',node.title);continue;}
     if(node.title&&!node.dataset.autoTitle)continue;
     const label=node.labels?.[0]||node.closest('label');
+    if(label?.title)continue;
     const caption=node.getAttribute('aria-label')||label&&[...label.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim()||(!node.matches('input,select,textarea')&&node.textContent.trim())||node.placeholder;
     if(caption){node.title=caption;node.dataset.autoTitle='1';}
   }

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "node": {
+    "version": "22.23.5",
+    "arch": "x64",
+    "sourceUrl": "https://nodejs.org/dist/v22.23.5/win-x64/node.exe",
+    "sha256": "247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a",
+    "downloadBytes": 87077704,
+    "license": "https://github.com/nodejs/node/blob/v22.23.5/LICENSE"
+  },
+  "packages": {
+    "tela": {
+      "version": "0.4.38",
+      "archive": "tela-windows-x86_64.zip",
+      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.4.38/tela-windows-x86_64.zip",
+      "bytes": 624439454,
+      "sha256": "9abf6fe0ab2f56275936c55eb7bb91c568042cf1bdc6a97ce9e8f389e2c33e94",
+      "required": [
+        "bin/tela.exe",
+        "bin/cudart64_12.dll",
+        "bin/cublasLt64_12.dll",
+        "assets/qwen2-tokenizer/vocab.json"
+      ],
+      "platform": "win32",
+      "arch": "x64",
+      "features": [
+        "render",
+        "serve"
+      ],
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.4.38/LICENSE",
+      "unpackedBytes": 1061320450
+    },
+    "ffmpeg": {
+      "version": "8.0.1",
+      "archive": "ffmpeg-8.0.1-essentials_build.zip",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-essentials_build.zip",
+      "bytes": 106259850,
+      "sha256": "e2aaeaa0fdbc397d4794828086424d4aaa2102cef1fb6874f6ffd29c0b88b673",
+      "prefix": "ffmpeg-8.0.1-essentials_build",
+      "required": [
+        "bin/ffmpeg.exe",
+        "bin/ffprobe.exe"
+      ],
+      "platform": "win32",
+      "arch": "x64",
+      "features": [
+        "mp4",
+        "probe"
+      ],
+      "license": "https://ffmpeg.org/legal.html",
+      "unpackedBytes": 310354584
+    },
+    "dwd": {
+      "version": "0.4.38-sm120",
+      "archive": "Tela-DWD-Windowed-v0.4.38-win-sm120.zip",
+      "url": "https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.4/Tela-DWD-Windowed-v0.4.38-win-sm120.zip",
+      "bytes": 16399943,
+      "sha256": "04ea506d378a9f03c61f67b651713db2100f9b1f246e190aed577c958f0aa712",
+      "prefix": "engine/dwd-windowed",
+      "requires": "tela",
+      "required": [
+        "bin/tela.exe",
+        "bin/cudart64_12.dll",
+        "bin/cublasLt64_12.dll",
+        "assets/qwen2-tokenizer/vocab.json"
+      ],
+      "platform": "win32",
+      "arch": "x64",
+      "gpuTargets": [
+        "sm120"
+      ],
+      "features": [
+        "dwd.windowed"
+      ],
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.4.38/LICENSE",
+      "unpackedBytes": 983040095
+    },
+    "tela058": {
+      "version": "0.5.8",
+      "archive": "tela-windows-x86_64-cu128.zip",
+      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.5.8/tela-windows-x86_64-cu128.zip",
+      "bytes": 629593858,
+      "sha256": "ef941a7f87259f0eb2e750ac3be14e66e1c2b27885ad4b3a84081133e06bd6c4",
+      "required": [
+        "bin/tela.exe",
+        "bin/cudart64_12.dll",
+        "bin/cublasLt64_12.dll",
+        "assets/qwen2-tokenizer/vocab.json"
+      ],
+      "platform": "win32",
+      "arch": "x64",
+      "features": [
+        "render",
+        "serve"
+      ],
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.5.8/LICENSE",
+      "unpackedBytes": 1075974120
+    }
+  }
+}

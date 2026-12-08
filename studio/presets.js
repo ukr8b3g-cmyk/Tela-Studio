@@ -2,33 +2,74 @@ import {dwdSchedule,dwdSteps} from './dwd.js';
 import {x2Schedule,x2Steps} from './x2.js';
 import {longSchedule} from './continuation.js';
 
+export const pausedPreset=shot=>[longSchedule,dwdSchedule,x2Schedule].includes(shot.schedule);
+
 export const flPikaSchedule='flPika6';
 export const refPikaSchedule='refPika6';
+export const singularityW4A8='Minimax-h3_Singularity_ref2va_v1.3_Pruned_w4a8.safetensors';
 
 export const presets={
   [flPikaSchedule]:{label:'FL2VA · Pika 6ステップ',mode:'fl',steps:6,sampler:'lcm',videoShift:12,audioShift:3,
     model:'minimax-h3-fl2va-nvfp4.safetensors',int4Model:'minimax-h3-fl2va-int4.safetensors',lora:'pika_h3_flex_fl2va_comfy_bf16.safetensors'},
-  [refPikaSchedule]:{label:'Ref2VA · Pika 6ステップ',mode:'ref',steps:6,sampler:'euler',videoShift:12,audioShift:3,
-    model:'minimax-h3-ref2va-nvfp4.safetensors',int4Model:'minimax-h3-ref2va-int4.safetensors',lora:'pika_h3_flex_ref2va_v1_bf16.safetensors'},
-  [x2Schedule]:{label:'piFlow X2-Stream',steps:x2Steps,sampler:'euler',videoShift:12,audioShift:3,minRawT:0,maxRawT:.93,lastStepScale:.6},
-  [longSchedule]:{label:'pi-H3 1.5 · 長尺',steps:4,sampler:'euler',videoShift:12,audioShift:3,longBackend:'tela'},
+  [refPikaSchedule]:{label:'Ref2VA · Pika 6ステップ',mode:'ref',steps:6,sampler:'lcm',videoShift:12,audioShift:3,
+    model:'minimax_h3_ref2va_pruned_int8_convrot.safetensors',lora:'pika_h3_flex_ref2va_v1_bf16.safetensors'},
+  [longSchedule]:{label:'pi-H3 1.5',steps:4,sampler:'euler',videoShift:12,audioShift:3,longBackend:'none'},
   [dwdSchedule]:{label:'pi-H3 DWD 1.5',steps:dwdSteps,sampler:'piflow',videoShift:12,audioShift:3}
 };
 
+export function scheduleFor(shot){
+  if(shot.schedule)return shot.schedule;
+  // Projects saved before schedules were stored used these two fixed ladders.
+  if(shot.mode==='fl'&&shot.steps===8&&/turbo_8step/i.test(shot.lora))return 'turbo8';
+  if(shot.mode==='ref'&&shot.steps===6&&/pika_h3_flex/i.test(shot.lora))return 'pika6';
+  return 'engine';
+}
+
+export function fixedScheduleSteps(schedule){
+  if(schedule==='turbo8')return 8;
+  if(schedule==='pika6')return 6;
+  return presets[schedule]?.mode?presets[schedule].steps:undefined;
+}
+
+export function samplerFor(shot){
+  const schedule=scheduleFor(shot);
+  if(shot.sampler)return shot.sampler;
+  if(schedule===dwdSchedule||schedule===longSchedule)return 'piflow';
+  if(presets[schedule]?.mode||schedule==='beta57')return presetValues(shot).sampler;
+  return 'euler';
+}
+
+const recordedPresets={
+  [x2Schedule]:{label:'piFlow X2-Stream',steps:x2Steps,sampler:'euler',videoShift:12,audioShift:3,
+    minRawT:0,maxRawT:.93,lastStepScale:.6},
+  beta57:{label:'保存済みのスケジュール',sampler:'euler',videoShift:12,audioShift:3}
+};
+
 export function presetValues(shot){
-  const defaults=shot.schedule==='beta57'?{label:'保存済みのスケジュール',sampler:'euler',videoShift:12,audioShift:3}:presets[shot.schedule];
+  const defaults=presets[shot.schedule]??recordedPresets[shot.schedule];
   return {...defaults,...shot.presetSettings};
 }
 
-export function applyPreset(shot,id){
-  const {steps,mode,model,lora}=presets[id];
-  Object.assign(shot,{schedule:id,steps,presetSettings:{},cfg:1});
-  if(mode)Object.assign(shot,{mode,model,lora,strength:1,method:'branch',extraLoras:[],spark:true});
-  else {
-    if(!['generate','none'].includes(shot.audio))shot.audio='generate';
-    if(id===x2Schedule)shot.x2Attention='spark';
-    if(id===dwdSchedule||id===longSchedule)shot.spark=false;
-  }
+export function shiftFor(shot){
+  const schedule=scheduleFor(shot);
+  const preset=presets[schedule]||schedule==='beta57'?presetValues(shot):{};
+  return {
+    videoShift:shot.videoShift??preset.videoShift??(shot.mode==='fl'?6:12),
+    audioShift:shot.audioShift??preset.audioShift??3
+  };
+}
+
+export const presetComponentFields={
+  'text-encoder':'textEncoder','video-vae':'encodeVae','video-vae-decode':'decodeVae','audio-vae':'audioVae'
+};
+
+export function usesComponent(shot,key){
+  if(key==='text-encoder')return true;
+  if(key==='image-vae')return shot.mode==='still';
+  if(shot.mode==='still')return false;
+  if(key==='audio-vae')return shot.audio!=='none';
+  if(key==='video-vae-decode')return shot.schedule!==dwdSchedule;
+  return key==='video-vae';
 }
 
 // Pika's six noise levels before applying the video shift.

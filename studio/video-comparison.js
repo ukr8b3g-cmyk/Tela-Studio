@@ -31,7 +31,7 @@ const labels = {
 };
 const text = key => labels[key]?.[locale() === 'ja' ? 0 : 1] ?? key;
 const modes = new Set(['fl', 'ref', 'sequence']);
-const canCompare = job => job.state === 'done' && modes.has(job.mode);
+const canCompare = job => job.state === 'done' && job.outputAvailable !== false && modes.has(job.mode);
 
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -250,11 +250,11 @@ export function createHistoryComparison(history, redraw, compare, pauseTimeline)
   }
 
   return {
-    beforeDraw(jobs) {
+    beforeDraw(jobs, visibleJobs) {
       for (let i = selected.length - 1; i >= 0; i--) {
         if (!jobs.some(job => job.id === selected[i].id && canCompare(job))) selected.splice(i, 1);
       }
-      bar.hidden = !jobs.some(canCompare);
+      bar.hidden = !visibleJobs.some(canCompare);
     },
     add(job, card) {
       if (!selecting || !canCompare(job)) return;

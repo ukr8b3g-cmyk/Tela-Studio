@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import {execFile} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 
@@ -48,11 +49,35 @@ export async function reveal(dir){
   try{await exec(command,[dir],{windowsHide:true});}catch(e){if(process.platform!=='win32'||e.code!==1)throw e;}
 }
 export function outputFile(j){return j.shot.mode==='still'?'result.png':'result.mp4';}
-export function copyOutput(j,jobDir,folder){
-  const ext=path.extname(outputFile(j));
-  const name=String(j.shot.name||'Tela').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[ .]+$/,'').slice(0,80)||'Tela';
-  const to=path.join(folder,'Tela_'+name+'_'+j.id+ext);
-  fs.copyFileSync(path.join(jobDir,outputFile(j)),to,fs.constants.COPYFILE_EXCL);
-  return to;
+export function outputStamp(time){
+  const d=new Date(time), pad=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());
 }
 
+export async function publishOutput(j,source){
+  const folder=j.outputDir;
+  fs.mkdirSync(folder,{recursive:true});
+  const stamp=outputStamp(j.created),ext=path.extname(source);
+  for(let number=1;;number++){
+    const suffix=number===1?'':'-'+String(number).padStart(2,'0');
+    const name=stamp+suffix+ext, destination=path.join(folder,name);
+    try{fs.closeSync(fs.openSync(destination,'wx'));}
+    catch(error){if(error.code==='EEXIST')continue;throw error;}
+    let temporary;
+    try{
+      try{fs.renameSync(source,destination);}
+      catch(error){
+        if(error.code!=='EXDEV')throw error;
+        temporary=path.join(folder,'.'+name+'-'+randomUUID()+'.part');
+        await fs.promises.copyFile(source,temporary,fs.constants.COPYFILE_EXCL);
+        fs.renameSync(temporary,destination);temporary=undefined;
+        try{fs.unlinkSync(source);}catch{/* The published output is already available. */}
+      }
+      return name;
+    }catch(error){
+      if(temporary)fs.rmSync(temporary,{force:true});
+      fs.rmSync(destination,{force:true});
+      throw error;
+    }
+  }
+}

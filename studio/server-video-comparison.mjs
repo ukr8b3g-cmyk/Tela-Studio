@@ -11,17 +11,18 @@ function fail(message, status = 400) {
   throw Object.assign(new Error(message), {status});
 }
 
-async function videoFile(outputs, job) {
-  const file = await fs.realpath(path.join(outputs, job.id, 'result.mp4')).catch(() => null);
-  if (file) {
-    const relative = path.relative(outputs, file);
+async function videoFile(location) {
+  const directory = await fs.realpath(location.directory).catch(() => null);
+  const file = await fs.realpath(location.file).catch(() => null);
+  if (directory && file) {
+    const relative = path.relative(directory, file);
     if (relative && !path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..' &&
         (await fs.stat(file).catch(() => null))?.isFile()) return file;
   }
   fail('保存された動画が見つかりません。', 404);
 }
 
-export async function compareVideos(root, outputs, jobs, input) {
+export async function compareVideos(root, jobs, input, locate) {
   const ids = [input?.left, input?.right];
   if (ids[0] === ids[1] || ids.some(id => typeof id !== 'string')) {
     fail('比較する動画を2本選んでください。');
@@ -30,8 +31,7 @@ export async function compareVideos(root, outputs, jobs, input) {
   if (pair.some(job => job?.state !== 'done' || !videoModes.has(job.shot?.mode))) {
     fail('保存済みの動画を選んでください。');
   }
-  const directory = await fs.realpath(outputs);
-  const files = await Promise.all(pair.map(job => videoFile(directory, job)));
+  const files = await Promise.all(pair.map(job => videoFile(locate(job))));
   const bundled = path.join(root, 'tools', 'frame-inspect', executable);
   const command = process.env.TELA_FRAME_INSPECT_BIN || (
     (await fs.stat(bundled).catch(() => null))?.isFile() ? bundled : executable

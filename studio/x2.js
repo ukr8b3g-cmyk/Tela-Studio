@@ -1,4 +1,12 @@
 export const x2Schedule='piflowX2';
+export const x2Weights={
+  model:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',
+  adapter:'pi_h3_2step_adapter.safetensors',adapterStrength:1,
+  textEncoder:'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors',
+  encodeVae:'minimax_h3_video_vae_int8_convrot.safetensors',
+  audioVae:'minimax_h3_audio_vae_fp32.safetensors',
+  decodeVae:'h3_x2_stream/MiniMax-H3-X2-Detail-v1-decoder-int8-convrot.safetensors'
+};
 export const x2Steps=2;
 export const x2Grid=64;
 export const x2WorkingSize=shot=>[shot.width/2,shot.height/2];

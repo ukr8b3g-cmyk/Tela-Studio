@@ -7,7 +7,7 @@ import {inspectRenderLog} from './render-log.mjs';
 
 // makeArgs has already resolved weights, media and the random seed.
 export function servePlan(args, shot){
-  const options=[], body={prompt:shot.prompt}, refs=[];
+  const options=[], body={prompt:shot.prompt?.trim()?shot.prompt:' '}, refs=[];
   for(let i=1;i<args.length;i+=2){
     const key=args[i],value=args[i+1];
     switch(key){
@@ -15,7 +15,8 @@ export function servePlan(args, shot){
       case '--prompt-neg': body.prompt_neg=shot.negative; break;
       case '-o': body.out=value; break;
       case '--size': [body.width,body.height]=value.split('x').map(Number); break;
-      case '--cfg': case '--seed': case '--crf': case '--frames': case '--steps':
+      case '--seed': {const seed=Number(value);body.seed=Number.isSafeInteger(seed)?seed:value;break;}
+      case '--cfg': case '--crf': case '--frames': case '--steps':
         body[key.slice(2)]=Number(value); break;
       case '--ref': refs.push(value); break;
       case '--first-frame': case '--last-frame': case '--ref-mask':
@@ -29,6 +30,7 @@ export function servePlan(args, shot){
       case '--vram-budget': case '--sampler': case '--spark': case '--quant':
       case '--ref-tokens': case '--knots': case '--shift':
       case '--window-frames': case '--window-overlap': case '--window-rope': case '--window-blend':
+      case '--continuation':
         options.push(key,value); break;
       default: throw Error('常駐方式で未対応の引数 '+key);
     }
@@ -49,7 +51,8 @@ async function privatePort(){
 
 function request(port,route,body){
   return new Promise((resolve,reject)=>{
-    const data=body===undefined?null:Buffer.from(JSON.stringify(body));
+    const payload=typeof body?.seed==='string'?{...body,seed:JSON.rawJSON(body.seed)}:body;
+    const data=payload===undefined?null:Buffer.from(JSON.stringify(payload));
     const req=http.request({host:'127.0.0.1',port,path:route,method:data?'POST':'GET',agent:false,
       headers:data?{'content-type':'application/json','content-length':data.length}:{}},res=>{
       let raw='';res.setEncoding('utf8');res.on('data',chunk=>raw+=chunk);res.on('error',reject);

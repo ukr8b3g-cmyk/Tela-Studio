@@ -1,10 +1,13 @@
 /cache/
 /downloads/
+/runtime/
 /engine/
 /media/
 /models/
 /outputs/
+/.jobs/
 /studio-settings.json
 /tools/
 /X2/
 *.log
+/setup/bundles/
