@@ -1,0 +1,9 @@
+trial,verified,requested_mp,spark_requested,attention_requested,saved_dimensions,engine_dimensions,duration_s,studio_total_s,startup_s,prompt_and_reference_encode_s,sampling_s,vae_s,studio_finalize_s,peak_vram_gib,file_bytes,dense_sparse_precision,actual_method,method_evidence
+auto-spark-06-cold,True,0.6,True,auto,676 × 888,704 × 896,5.1667,100.17,21.78,3.11,61.81,6.93,0.72,15.57,1555225,FP8/FP8,unknown,not-reported
+auto-spark-06-warm,True,0.6,True,auto,676 × 888,704 × 896,5.1667,71.45,0.00,0.01,60.97,6.84,0.67,14.55,1615616,FP8/FP8,unknown,not-reported
+auto-dense-06-cold,True,0.6,False,auto,676 × 888,704 × 896,5.1667,117.00,21.78,2.79,74.76,6.84,0.68,15.50,1592037,FP8/FP8,dense,spark-off
+auto-dense-06-warm,True,0.6,False,auto,676 × 888,704 × 896,5.1667,83.42,0.00,0.01,73.41,6.65,0.65,14.62,1592037,FP8/FP8,dense,spark-off
+auto-dense-03-warm,True,0.3,False,auto,478 × 628,480 × 640,5.1667,36.38,0.00,1.25,28.63,3.60,0.46,14.98,887752,FP8/FP8,dense,spark-off
+auto-dense-092-warm,True,0.92,False,auto,838 × 1098,864 × 1120,5.1667,153.45,0.00,1.50,136.74,11.04,0.89,15.21,2194763,FP8/FP8,dense,spark-off
+fp4-spark-06-cold,True,0.6,True,fp4,676 × 888,704 × 896,5.1667,101.61,21.47,3.75,58.71,6.81,0.71,15.50,1633789,FP4/FP4,unknown,not-reported
+fp4-spark-06-warm,True,0.6,True,fp4,676 × 888,704 × 896,5.1667,65.56,0.00,0.01,55.07,7.00,0.67,15.00,1650323,FP4/FP4,unknown,not-reported

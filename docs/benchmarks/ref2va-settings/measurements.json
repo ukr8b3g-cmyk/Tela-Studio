@@ -1,0 +1,546 @@
+{
+  "commit": "14f53987d66be8f01446d1f242b5cb643cd35ad6",
+  "engineVersion": "sfumato tela 0.5.8 (abi v5)",
+  "hardware": {
+    "gpuInfo": "NVIDIA GeForce RTX 5060 Ti, 616.92, 16311",
+    "cpu": "AMD Ryzen 9 3900X 12-Core Processor            ",
+    "ramBytes": 68640956416,
+    "windows": "Windows 11 Pro",
+    "build": "10.0.26300"
+  },
+  "source": {
+    "sha256": "de1e1964b35a178a0c8895f8abea7c13cf75e038944aeb259ecdf03e4f5e236e",
+    "width": 1024,
+    "height": 1344
+  },
+  "steps": 6,
+  "seed": 42,
+  "components": {
+    "text-encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "videoVae": "minimax_h3_video_vae_int8_convrot.safetensors",
+    "audio-vae": "minimax_h3_audio_vae_fp32.safetensors"
+  },
+  "specs": {
+    "fl2va": {
+      "mode": "fl",
+      "schedule": "flPika6",
+      "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_fl2va_comfy_bf16.safetensors"
+    },
+    "ref2va": {
+      "mode": "ref",
+      "schedule": "refPika6",
+      "model": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "lora": "pika_h3_flex_ref2va_v1_bf16.safetensors"
+    }
+  },
+  "studioTag": "v0.1.0-beta.4",
+  "testDate": "2026-12-08",
+  "requestedSeconds": 5,
+  "sampler": "lcm",
+  "cfg": 1,
+  "shift": "12/3",
+  "audio": "generated",
+  "benchmarkBasis": "Studio job startup to final MP4. Each condition measured once.",
+  "vram": "Whole GPU, sampled by nvidia-smi every 250 ms",
+  "runs": [
+    {
+      "trial": "auto-spark-06-cold",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": true,
+      "requestedPrecision": "auto",
+      "elapsedMs": 100167,
+      "engineMs": 77441.29,
+      "startupMs": 21781,
+      "peakMiB": 15939,
+      "sampleCount": 388,
+      "reused": false,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 178.19370000000004,
+        "engineRequestMs": 99266.0924,
+        "finishFileMs": 720.2700000000041,
+        "publishMs": 0.690100000007078
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 3.11,
+        "samplingSeconds": 61.81,
+        "decodeSeconds": 6.93,
+        "totalSeconds": 76.16,
+        "residentBlocks": 28,
+        "totalBlocks": 50,
+        "enginePeakMiB": 13820
+      },
+      "fileBytes": 1555225
+    },
+    {
+      "trial": "auto-spark-06-warm",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": true,
+      "requestedPrecision": "auto",
+      "elapsedMs": 71447,
+      "engineMs": 70568.0143,
+      "startupMs": 0,
+      "peakMiB": 14900,
+      "sampleCount": 275,
+      "reused": true,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 180.57719999999972,
+        "engineRequestMs": 70593.8561,
+        "finishFileMs": 671.754099999991,
+        "publishMs": 0.5614000000059605
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "auto",
+        "actual": "unknown",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 0.01,
+        "samplingSeconds": 60.97,
+        "decodeSeconds": 6.84,
+        "totalSeconds": 69.65,
+        "residentBlocks": 31,
+        "totalBlocks": 50,
+        "enginePeakMiB": 14036
+      },
+      "fileBytes": 1615616,
+      "mp4": "auto-spark-06-warm.mp4",
+      "sha256": "530c133f73f4f47287a986b4062c8b70c8d2e82bb054b5cd608e720bfc49d668"
+    },
+    {
+      "trial": "auto-dense-06-cold",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": false,
+      "requestedPrecision": "auto",
+      "elapsedMs": 117004,
+      "engineMs": 89848.4592,
+      "startupMs": 21776,
+      "peakMiB": 15873,
+      "sampleCount": 453,
+      "reused": false,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 166.83239999998477,
+        "engineRequestMs": 116159.18550000002,
+        "finishFileMs": 675.514199999976,
+        "publishMs": 0.7837000000290573
+      },
+      "attention": {
+        "sparkRequested": false,
+        "sparkEnabled": false,
+        "precision": "auto",
+        "actual": "dense",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "spark-off",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 2.79,
+        "samplingSeconds": 74.76,
+        "decodeSeconds": 6.84,
+        "totalSeconds": 88.77,
+        "residentBlocks": 31,
+        "totalBlocks": 50,
+        "enginePeakMiB": 13973
+      },
+      "fileBytes": 1592037
+    },
+    {
+      "trial": "auto-dense-06-warm",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": false,
+      "requestedPrecision": "auto",
+      "elapsedMs": 83418,
+      "engineMs": 82585.0501,
+      "startupMs": 0,
+      "peakMiB": 14966,
+      "sampleCount": 324,
+      "reused": true,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 169.14910000003874,
+        "engineRequestMs": 82596.685,
+        "finishFileMs": 651.5280999999959,
+        "publishMs": 0.6037999999825843
+      },
+      "attention": {
+        "sparkRequested": false,
+        "sparkEnabled": false,
+        "precision": "auto",
+        "actual": "dense",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "spark-off",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 0.01,
+        "samplingSeconds": 73.41,
+        "decodeSeconds": 6.65,
+        "totalSeconds": 81.72,
+        "residentBlocks": 31,
+        "totalBlocks": 50,
+        "enginePeakMiB": 13973
+      },
+      "fileBytes": 1592037,
+      "mp4": "auto-dense-06-warm.mp4",
+      "sha256": "26fff6c4396101a174a7bc31e2063e3838a43211dc270c65b426e33367652dce"
+    },
+    {
+      "trial": "auto-dense-03-warm",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.3,
+      "requestedSpark": false,
+      "requestedPrecision": "auto",
+      "elapsedMs": 36385,
+      "engineMs": 35776.7884,
+      "startupMs": 0,
+      "peakMiB": 15343,
+      "sampleCount": 141,
+      "reused": true,
+      "sourceFrame": {
+        "width": 478,
+        "height": 628,
+        "renderWidth": 480,
+        "renderHeight": 640,
+        "left": 0,
+        "top": 6
+      },
+      "studioStages": {
+        "prepareMs": 143.29389999998966,
+        "engineRequestMs": 35783.387800000026,
+        "finishFileMs": 456.8138999999501,
+        "publishMs": 0.5661000000545755
+      },
+      "attention": {
+        "sparkRequested": false,
+        "sparkEnabled": false,
+        "precision": "auto",
+        "actual": "dense",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "spark-off",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 478,
+        "height": 628,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "239:314",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 1.25,
+        "samplingSeconds": 28.63,
+        "decodeSeconds": 3.6,
+        "totalSeconds": 35.1,
+        "residentBlocks": 33,
+        "totalBlocks": 50,
+        "enginePeakMiB": 14108
+      },
+      "fileBytes": 887752,
+      "mp4": "auto-dense-03-warm.mp4",
+      "sha256": "1ddc84fc1b48f818434635ea569b0d1684f2996d6b6a2d11b59abdd51b1f6cdf"
+    },
+    {
+      "trial": "auto-dense-092-warm",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.92,
+      "requestedSpark": false,
+      "requestedPrecision": "auto",
+      "elapsedMs": 153453,
+      "engineMs": 152341.1384,
+      "startupMs": 0,
+      "peakMiB": 15570,
+      "sampleCount": 594,
+      "reused": true,
+      "sourceFrame": {
+        "width": 838,
+        "height": 1098,
+        "renderWidth": 864,
+        "renderHeight": 1120,
+        "left": 12,
+        "top": 10
+      },
+      "studioStages": {
+        "prepareMs": 190.38829999999143,
+        "engineRequestMs": 152373.76980000007,
+        "finishFileMs": 887.0862999999663,
+        "publishMs": 0.583199999993667
+      },
+      "attention": {
+        "sparkRequested": false,
+        "sparkEnabled": false,
+        "precision": "auto",
+        "actual": "dense",
+        "dense": "FP8",
+        "sparse": "FP8",
+        "evidence": "spark-off",
+        "profile": "int8.base.mma_fp8.mma_fp8"
+      },
+      "probe": {
+        "width": 838,
+        "height": 1098,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "419:549",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 1.5,
+        "samplingSeconds": 136.74,
+        "decodeSeconds": 11.04,
+        "totalSeconds": 151.05,
+        "residentBlocks": 29,
+        "totalBlocks": 50,
+        "enginePeakMiB": 13957
+      },
+      "fileBytes": 2194763,
+      "mp4": "auto-dense-092-warm.mp4",
+      "sha256": "41ef6522b854c3a6dc31431fb09a38fe6f19b4a476dec3e864bbcb9df595fa5a"
+    },
+    {
+      "trial": "fp4-spark-06-cold",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": true,
+      "requestedPrecision": "fp4",
+      "elapsedMs": 101611,
+      "engineMs": 74918.577,
+      "startupMs": 21466,
+      "peakMiB": 15869,
+      "sampleCount": 393,
+      "reused": false,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 166.5444000000134,
+        "engineRequestMs": 100732.4256999999,
+        "finishFileMs": 709.9521000001114,
+        "publishMs": 0.6345999999903142
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "fp4",
+        "actual": "unknown",
+        "dense": "FP4",
+        "sparse": "FP4",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp4.mma_fp4"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 3.75,
+        "samplingSeconds": 58.71,
+        "decodeSeconds": 6.81,
+        "totalSeconds": 73.77,
+        "residentBlocks": 31,
+        "totalBlocks": 50,
+        "enginePeakMiB": 14036
+      },
+      "fileBytes": 1633789
+    },
+    {
+      "trial": "fp4-spark-06-warm",
+      "accepted": true,
+      "state": "done",
+      "requestedMp": 0.6,
+      "requestedSpark": true,
+      "requestedPrecision": "fp4",
+      "elapsedMs": 65557,
+      "engineMs": 64685.3468,
+      "startupMs": 0,
+      "peakMiB": 15359,
+      "sampleCount": 255,
+      "reused": true,
+      "sourceFrame": {
+        "width": 676,
+        "height": 888,
+        "renderWidth": 704,
+        "renderHeight": 896,
+        "left": 14,
+        "top": 4
+      },
+      "studioStages": {
+        "prepareMs": 175.06420000002254,
+        "engineRequestMs": 64710.43400000001,
+        "finishFileMs": 670.8035999999847,
+        "publishMs": 0.5730999999213964
+      },
+      "attention": {
+        "sparkRequested": true,
+        "sparkEnabled": true,
+        "precision": "fp4",
+        "actual": "unknown",
+        "dense": "FP4",
+        "sparse": "FP4",
+        "evidence": "not-reported",
+        "profile": "int8.base.mma_fp4.mma_fp4"
+      },
+      "probe": {
+        "width": 676,
+        "height": 888,
+        "frames": 124,
+        "fps": "24/1",
+        "duration": 5.166667,
+        "sampleAspect": "1:1",
+        "displayAspect": "169:222",
+        "audioCodec": "aac",
+        "audioRate": 32000,
+        "audioChannels": 2,
+        "audioDuration": 5.167
+      },
+      "engineStages": {
+        "encodeSeconds": 0.01,
+        "samplingSeconds": 55.07,
+        "decodeSeconds": 7.0,
+        "totalSeconds": 63.78,
+        "residentBlocks": 29,
+        "totalBlocks": 50,
+        "enginePeakMiB": 14190
+      },
+      "fileBytes": 1650323,
+      "mp4": "fp4-spark-06-warm.mp4",
+      "sha256": "6269281885088f1440a2435e40e18b65fa621938fc3de97ee97de7fee37d0eef"
+    }
+  ]
+}
