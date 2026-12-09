@@ -1,6 +1,6 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.10 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)
+[日本語](#日本語) · [Download v0.1.0-beta.11 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
@@ -12,7 +12,7 @@ The screenshots show the experimental Windows interface.
 
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.10-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract `Tela-Studio-v0.1.0-beta.11-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -150,7 +150,7 @@ Set the soundtrack under **Generation Settings → Audio**. Use the standard gen
 
 - Open **History** to check generation time, model and LoRA, settings, and output location. Reuse a result in a shot or regenerate from its settings. The **Output File Missing** filter keeps the settings accessible after an MP4 is deleted.
 - Choose **Regenerate Region** on a saved image or video and select a grayscale mask. White marks the region to generate and black preserves the original. Gray softens the transition. **FaceFix** regenerates a zoomed-in region and places it back into the frame. For video, **Keep Original Audio** carries over the soundtrack.
-- Choose **Compare Videos**, pick two saved videos, and open **Compare Side by Side** to check motion and switch which clip you hear. Match resolution and frame count to measure frame and RGB pixel differences. Studio uses the Rust `tela-frame-inspect` tool for the measurements. In a source checkout, place it under `tools/frame-inspect/`, add it to `PATH`, or set `TELA_FRAME_INSPECT_BIN` to the executable path.
+- Choose **Compare Videos**, pick two saved videos, and open **Compare Side by Side** to check motion and switch which clip you hear. Match resolution and frame count to measure frame and RGB pixel differences. The Windows x64 ZIP includes the Rust `tela-frame-inspect` tool for pixel measurements. It uses the FFmpeg available to Studio. In a source checkout, place it under `tools/frame-inspect/`, add it to `PATH`, or set `TELA_FRAME_INSPECT_BIN` to the executable path.
 
 <details>
 <summary>History, region editing and side-by-side comparison screenshots</summary>
@@ -249,7 +249,7 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 ## 日本語
 
-[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.10](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.11](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
@@ -261,7 +261,7 @@ Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集ア�
 
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
@@ -399,7 +399,7 @@ CodecOPSDは **生成設定 → 参照トークン → CodecOPSD** からセッ�
 
 - **履歴** で生成時間、実際に使ったモデルとLoRA、設定、保存先を確認できます。結果をショットに使うほか、設定を引き継いで再生成できます。MP4の削除後も **出力ファイルなし** から当時の設定を参照できます。
 - 保存した画像・動画の **部分再生成** でグレースケールのマスクを指定します。白は再生成、黒は保持、灰色は境界をなじませる部分です。**FaceFix** は指定領域の周囲を拡大して生成し、元の画像や動画へ戻します。動画では **元の音声を保持** も選べます。
-- **動画を比較** で2本を選び、**左右で比較** を開きます。再生をそろえて動きを見比べ、聴く側の音声を切り替えられます。解像度とフレーム数をそろえると、フレーム数とRGB画素差を測れます。測定にはRust製の `tela-frame-inspect` を使います。ソースから起動する場合は `tools/frame-inspect/` に配置するか、`PATH` または環境変数 `TELA_FRAME_INSPECT_BIN` で実行ファイルの場所を指定します。
+- **動画を比較** で2本を選び、**左右で比較** を開きます。再生をそろえて動きを見比べ、聴く側の音声を切り替えられます。解像度とフレーム数をそろえると、フレーム数とRGB画素差を測れます。Windows x64向けの配布ZIPには、画素差を測るRust製の `tela-frame-inspect` が入っています。計測にはStudioで利用できるFFmpegを使います。ソースから起動する場合は `tools/frame-inspect/` に配置するか、`PATH` または環境変数 `TELA_FRAME_INSPECT_BIN` で実行ファイルの場所を指定します。
 
 <details>
 <summary>履歴、部分再生成、左右比較の画面</summary>
