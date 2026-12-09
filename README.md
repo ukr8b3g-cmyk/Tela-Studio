@@ -1,18 +1,18 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.8 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.8)
+[日本語](#日本語) · [Download v0.1.0-beta.9 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
 <img src="docs/screenshots/studio-overview-en.png" width="760" alt="Tela Studio workspace with the example start image, prompt, and timeline">
 
-The screenshots show the v0.1.0-beta.8 experimental Windows release.
+The screenshots show the experimental Windows interface.
 
 [Setup](#1-start-and-set-up) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
 
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.8-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract `Tela-Studio-v0.1.0-beta.9-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -75,6 +75,8 @@ Open **Generation Settings → Generation Preset**, choose a recipe, and click *
 | AnyFlow 2.0 Ref2VA · 4 Steps | Ref2VA with the AnyFlow Ref2VA LoRA, about 2.78 GB | Euler, 4 steps, Tela schedule, CFG 1, Shift 12/3 |
 | AnyFlow 2.0 T2VA · 4 Steps | FL2VA/T2VA with the AnyFlow T2VA LoRA, about 2.78 GB | Euler, 4 steps, Tela schedule, CFG 1, Shift 12/3 |
 | LightX2V · 8 Steps | FL2VA with the Turbo 8-step LoRA, about 1.96 GB for the catalog version | Euler, 8 steps, LightX2V sigma schedule, CFG 1, Shift 6/3 |
+
+Applying **AnyFlow 2.0 T2VA · 4 Steps** turns off **QKV Chunking** and **Clarify Speech**. Both remain editable under **Generation Settings → Performance & Memory** and **Generation Settings → Audio**, respectively. **History → Details** shows requested and actual QKV chunking and whether audio enhancement was applied.
 
 **Models & LoRA** shows the checkpoint, LoRA files and strengths, text encoder, video VAE and audio VAE. Use **Browse…** to select a compatible file. Use the **Model Setup** controls to save, load, or delete your own combinations. These saved combinations are separate from the generation recipes.
 
@@ -162,6 +164,12 @@ Under **Generation Settings → Audio**, choose **Generated Audio (Speech)** to 
 
 **Listen before → after.** The two clips use the same Ref2VA checkpoint, Pika LCM six-step settings, prompt, seed `42`, and a silent guide video. Both are 676 × 888 at 24 fps, 5.17 seconds. The comparison is level-matched to about −23 LUFS. Energy in the 2–4 kHz band went from **2.13% to 6.84%** in this clip. [Play the level-matched comparison](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.6/docs/benchmarks/codecopsd-speech/listen-before-after.mp3) · [Lossless audio and videos](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6#speech-comparison)
 
+## AnyFlow T2VA audio verification
+
+One cold run on an RTX 5060 Ti 16 GB with Tela v0.5.18 cu134 (`tela serve`) took **117.17 s** through MP4 save and peaked at **15.23 GiB** of whole-GPU VRAM (250 ms sampling). It reused the autumn bridge start image, English prompt, and seed 42 from the four-preset test below. The clip used FL2VA INT8 ConvRot with the AnyFlow T2VA LoRA (`fold`, strength 1), Euler 4 steps, CFG 1, Shift 12/3, and Spark enabled. Output was 660 × 888, 124 frames at 24 fps (5.17 s), with generated speech and no background music.
+
+The engine log reported QKV chunking off. After restarting Studio, History still showed **Off** for requested QKV chunking, actual QKV chunking, and audio enhancement. Speech recognition recovered “The river carries the last light of autumn.” [Play the clip without background music](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.9/anyflow-t2va-no-bgm.mp4)
+
 ## Four-preset GPU test
 
 **Test PC** · RTX 5060 Ti 16 GB · Ryzen 9 3900X · 64 GiB RAM · Windows 11 Pro 26H2 (26300.9974) · NVIDIA driver 616.92.
@@ -226,19 +234,19 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 ## 日本語
 
-[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.8](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.8)
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.9](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
 <img src="docs/screenshots/studio-overview-ja.png" width="760" alt="開始画像、プロンプト、タイムラインを表示したTela Studioの全体画面">
 
-画面はWindows向けの実験版 v0.1.0-beta.8 です。
+画面はWindows向けの実験版です。
 
 [セットアップ](#1-起動と自動セットアップ) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
 
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.8)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
@@ -301,6 +309,8 @@ Windows x64で、NVIDIAドライバーの対応CUDAが13以上ならcu134、そ�
 | AnyFlow 2.0 Ref2VA · 4ステップ | Ref2VAとAnyFlow Ref2VA LoRA（約2.78 GB） | Euler、4ステップ、Telaの計算、CFG 1、Shift 12/3 |
 | AnyFlow 2.0 T2VA · 4ステップ | FL2VA/T2VAとAnyFlow T2VA LoRA（約2.78 GB） | Euler、4ステップ、Telaの計算、CFG 1、Shift 12/3 |
 | LightX2V · 8ステップ | FL2VAとTurbo 8ステップ用LoRA（取得一覧の版は約1.96 GB） | Euler、8ステップ、LightX2Vのsigma列、CFG 1、Shift 6/3 |
+
+**AnyFlow 2.0 T2VA · 4ステップ**を適用すると、**QKV分割**と**声を明瞭にする**がオフになります。適用後はそれぞれ**生成設定 → 高速化・メモリ**と**生成設定 → 音声**で変更できます。**履歴 → 詳細**には、指定したQKV分割、実行時のQKV分割、音声補正の適用結果が表示されます。
 
 **モデル・LoRA** で、チェックポイント、LoRAのファイルと強度、テキストエンコーダー、動画VAE、音声VAEを確認します。手元の互換ファイルは **参照…** から選べます。よく使うファイルの組み合わせは **モデル設定** で保存・呼び出し・削除できます。モデル設定は生成プリセットと別に管理します。
 
@@ -387,6 +397,12 @@ Windows x64で、NVIDIAドライバーの対応CUDAが13以上ならcu134、そ�
 **生成設定 → 音声**で **生成音声（発話向け）**を選ぶと、**声を明瞭にする** がオンになります。チェックは手動で変更でき、ショットごとに保存されます。**生成音声（標準）**はオフで始まります。補正は出力を保存するときに生成音声にかかります。
 
 **試聴は補正前 → 補正後の順です。** 同じRef2VAモデル、LCM＋Pika 6ステップ、プロンプト、seed `42`、無音のガイド動画で、676 × 888・24 fps・5.17秒を生成しました。試聴音量は約−23 LUFSに揃えています。この作例では声の輪郭に関わる2〜4 kHzの比率が **2.13% → 6.84%** に増えました。[同じ音量で聴き比べる](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.6/docs/benchmarks/codecopsd-speech/listen-before-after.mp3) · [WAVと動画](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6#speech-comparison)
+
+### AnyFlow T2VAの音声検証
+
+RTX 5060 Ti 16 GB・Tela v0.5.18 cu134（`tela serve`）で初回起動から1本を生成しました。MP4保存まで **117.17秒**、GPU全体のピークVRAMは **15.23 GiB**（250 ms間隔の計測）でした。下記の4プリセット比較と同じ秋の橋の開始画像・英語プロンプト・シード42を使用。FL2VA INT8 ConvRot、AnyFlow T2VA LoRA（`fold`・強度1）、Euler 4ステップ、CFG 1、Shift 12/3、Sparkオンで、660 × 888・24 fps・124フレーム（5.17秒）を出力しました。生成音声を使用し、BGMは加えていません。
+
+エンジンログでQKV分割オフを確認しました。Studioの再起動後も履歴には、指定・実行時のQKV分割と音声補正がすべて**オフ**と表示されました。音声認識で「The river carries the last light of autumn.」を確認しました。 [BGMなしの動画を再生](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.9/anyflow-t2va-no-bgm.mp4)
 
 ### 4つの生成プリセットのGPU計測
 

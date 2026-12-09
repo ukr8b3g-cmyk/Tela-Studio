@@ -39,7 +39,7 @@ export function servePlan(args, shot){
       case '--ref-tokens': case '--knots': case '--shift':
       case '--window-frames': case '--window-overlap': case '--window-rope': case '--window-blend':
       case '--refmod': case '--ref-cache': case '--step-cache': case '--step-cache-thresh':
-      case '--cuda-graph': case '--gpu-limit': case '--ram-budget':
+      case '--qkv-chunk': case '--cuda-graph': case '--gpu-limit': case '--ram-budget':
       case '--continuation':
         options.push(key,value); break;
       default: throw Error('常駐方式で未対応の引数 '+key);

@@ -327,6 +327,7 @@ async function guideHasAudio(id){
 function performanceArgs(settings={}){
   const args=[];
   for(const [key,flag,pattern] of [
+    ['qkvChunk','--qkv-chunk',/^(?:off|auto|2048)$/],
     ['refCache','--ref-cache',/^(?:off|auto|dna(?::\d+(?:,\d+)*)?)$/],
     ['stepCache','--step-cache',/^(?:off|reuse|tea|taylor)$/],
     ['cudaGraph','--cuda-graph',/^(?:off|on|auto)$/]
@@ -879,8 +880,8 @@ async function run(){
               await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
             }else await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal);
             if(j.state==='cancelled')continue;
-            if(speechClarity)j.speechClarityApplied=true;
           }
+          if(s.audio==='generate'&&s.mode!=='still')j.speechClarityApplied=speechClarity;
           try{j.outputName=await publishOutput(j,resultFile);}
           catch(e){j.exportError=e.message;}
           if(j.state==='cancelled'){

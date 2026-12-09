@@ -12,7 +12,11 @@ export function inspectRenderLog(text){
   const seconds = capture(/total=([\d.]+)s/);
   const codec = /\bcodec_opsd\b[^\r\n]*?gaze_ms=([\d.]+) sheet=(\d+)\/(\d+) guide=(\d+)\/(\d+) text=(\d+) total_rows=(\d+)/.exec(text);
   const steppe=/\bsteppe\s+steps=(\d+) input=(\d+)x(\d+) output=(\d+)x(\d+) ms=([\d.]+)/.exec(text);
+  const qkv=[...text.matchAll(/^\[tela:perf\][ \t]+qkv_chunk=(ON|OFF)\b([^\r\n]*)/gm)].at(-1);
+  const qkvSize=qkv?.[2].match(/\bvram_plan=[^\r\n]*\bqkv_chunk=(\d+)\b/)?.[1];
+  const qkvChunk=qkv?.[1]==='OFF'?0:qkv?Number(qkvSize)||'on':undefined;
   return {
+    qkvChunk,
     model:capture(/\bweights[ \t]+(.+?) *\|/) || capture(/loaded_checkpoint (.+)/),
     lora:capture(/\bLoRAs[ \t]+([^\r\n]+)/),
     vae:capture(/decode video_vae:\s*(\S+)/) || capture(/image_vae loaded [^\r\n]*?file=(\S+)/) || capture(/\bvae\s+(\S+\.safetensors)/),

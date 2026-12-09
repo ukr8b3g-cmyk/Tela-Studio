@@ -568,6 +568,18 @@ async function takeDetails(j){
       const requestedPrecision={fp4:'FP4',int8:'Dense INT8'}[a.precision]||tr('精度は自動');
       line(box,tr('指定したAttention'),(a.sparkRequested?tr('Spark自動'):tr('Denseを指定'))+' · '+requestedPrecision);
     }
+    const qkvArg=d.args?.indexOf('--qkv-chunk')??-1;
+    const qkvUsed=d.observed?.qkvChunk;
+    if(qkvArg>=0||qkvUsed!==undefined){
+      const qkvLabel=value=>{
+        if(value==='off'||value===0)return tr('オフ');
+        if(value==='on')return tr('オン');
+        if(!value||value==='auto')return tr('自動');
+        return tr('オン')+' · '+value;
+      };
+      line(box,tr('指定したQKV分割'),qkvLabel(qkvArg>=0?d.args[qkvArg+1]:'auto'));
+      line(box,tr('実行時のQKV分割'),qkvUsed===undefined?tr('未確認'):qkvLabel(qkvUsed));
+    }
     const sampler=d.args?.indexOf('--sampler');
     if(sampler>=0)line(box,tr('サンプラー'),samplerLabel(d.args[sampler+1]));
     if(sampler>=0||dwd||x2||long)line(box,tr('スケジューラー'),scheduleLabel(scheduleFor(s)));
@@ -577,7 +589,7 @@ async function takeDetails(j){
       const source=s.audio==='external'?assets.get(s.sound)?.name:s.audio==='forced'?tr('参照素材の音声'):
         s.audio==='none'?tr('音声なし'):generatedAudioLabel(s.audioPreset);
       line(box,tr('音声'),source);
-      if(d.speechClarityApplied)line(box,tr('音声補正'),tr('声を明瞭にする'));
+      if(typeof d.speechClarityApplied==='boolean')line(box,tr('音声補正'),tr(d.speechClarityApplied?'オン':'オフ'));
     }
     if(x2){
       const p=presetValues(s);line(box,tr('pi-Flow設定'),'raw t '+p.minRawT+'–'+p.maxRawT+tr(' · 最終ステップ倍率 ')+p.lastStepScale);
@@ -1211,7 +1223,7 @@ function drawAdvanced(){
   }
 
 }
-const performanceFields=['refCache','stepCache','stepCacheThreshold','cudaGraph','gpuLimit','ramBudget'];
+const performanceFields=['qkvChunk','refCache','stepCache','stepCacheThreshold','cudaGraph','gpuLimit','ramBudget'];
 const windowFields={windowFrames:'frames',windowOverlap:'overlap',windowBlend:'blend'};
 function drawNativeSettings(shot){
   $('windowSettings').hidden=shot.mode==='still';
@@ -1222,6 +1234,7 @@ function drawNativeSettings(shot){
   }
   $('windowPrompt').value=shot.windowPrompt||'';
   for(const field of performanceFields)$(field).value=shot.performance?.[field]??'';
+  if(shot.performance?.qkvChunk==='auto')$('qkvChunk').value='';
   const files=catalogs.get(shot.engineConfig.modelRoot)?.refmods||[];
   const rows=$('refmodRows');rows.replaceChildren();
   $('addRefMod').disabled=!files.length;
@@ -1670,7 +1683,9 @@ function wireStudio(){
       const method=preset.method||(/(?:^|[_-])(?:int8|bf16)(?:[_-]|$)/i.test(baseName(preset.model))?'fold':'branch');
       writeLoraRows(shot,adapter?[{file:adapter,strength:1,method},...keep]:keep);
     }
-    Object.assign(shot,preset.settings);
+    const {performance,...settings}=preset.settings;
+    Object.assign(shot,settings);
+    if(performance)shot.performance={...shot.performance,...performance};
     if(preset.model){shot.model=preset.model;shot.manualWeights=true;}
     delete shot.presetSettings;
     persist();drawEditor();

@@ -1,6 +1,12 @@
 export default {
   "AnyFlow 2.0 T2VA · 4ステップ": "AnyFlow 2.0 T2VA · 4 Steps",
-  "FL2VA／T2VA用のAnyFlow LoRAと、Euler 4ステップ、CFG 1、Shift 12/3を適用します。": "Apply the FL2VA/T2VA AnyFlow LoRA, Euler, 4 steps, CFG 1, and Shift 12/3.",
+  "FL2VA／T2VA用のAnyFlow LoRAと、Euler 4ステップ、CFG 1、Shift 12/3を適用します。QKV分割と音声明瞭化はオフになります。": "Apply the FL2VA/T2VA AnyFlow LoRA, Euler, 4 steps, CFG 1, and Shift 12/3. Turn off QKV chunking and speech enhancement.",
+  "QKV分割": "QKV Chunking",
+  "AttentionのQKV計算を分割します。自動ではTelaが判定し、オンでは2048単位で分割します。": "Split attention QKV processing into chunks. Auto lets Tela decide. On uses a chunk size of 2048.",
+  "オン": "On",
+  "オン（2048）": "On (2048)",
+  "指定したQKV分割": "Requested QKV Chunking",
+  "実行時のQKV分割": "Actual QKV Chunking",
   "LightX2V · 8ステップ": "LightX2V · 8 Steps",
   "LightX2V（8ステップ）": "LightX2V (8 Steps)",
   "FL2VA用のTurbo LoRA、Euler 8ステップ、CFG 1、Shift 6/3とLightX2Vのsigma列を適用します。": "Apply the FL2VA Turbo LoRA, Euler, 8 steps, CFG 1, Shift 6/3, and the LightX2V sigma schedule.",
