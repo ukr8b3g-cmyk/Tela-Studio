@@ -1,6 +1,6 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.9 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)
+[日本語](#日本語) · [Download v0.1.0-beta.10 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
@@ -12,7 +12,7 @@ The screenshots show the experimental Windows interface.
 
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.9-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract `Tela-Studio-v0.1.0-beta.10-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -249,7 +249,7 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 ## 日本語
 
-[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.9](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.10](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
@@ -261,7 +261,7 @@ Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集ア�
 
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.9)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.10)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
