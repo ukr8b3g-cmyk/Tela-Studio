@@ -24,7 +24,8 @@ export function scan(root,group,sizes){
     }
   }
   if(fs.statSync(base,{throwIfNoEntry:false})?.isDirectory())visit(base);
-  return files.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  if(files.length>1)files.sort(new Intl.Collator(undefined,{numeric:true}).compare);
+  return files;
 }
 export function weight(root,group,name){
   if(typeof name!=='string'||!supported(name))throw Error('互換性のあるsafetensorsファイルを選んでください。');

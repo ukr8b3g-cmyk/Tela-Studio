@@ -6,9 +6,10 @@ export function editHistory(){
   return {
     reset(p){current=encode(p);key='';back=[];next=[];show();},
     boundary(){key='';},
-    note(p,group=''){const value=encode(p);if(!current||JSON.parse(current).projectId!==p.projectId){this.reset(p);return;}
+    note(p,group=''){const value=encode(p),previous=current?JSON.parse(current):null;
+      if(!previous||previous.projectId!==p.projectId){this.reset(p);return;}
       if(value===current)return;
-      if(state(JSON.parse(current))!==state(p)){if(!group||key!==group)back.push(current);if(back.length>100)back.shift();next=[];key=group;}
+      if(state(previous)!==state(p)){if(!group||key!==group)back.push(current);if(back.length>100)back.shift();next=[];key=group;}
       current=value;show();},
     travel(forward){const source=forward?next:back,dest=forward?back:next;if(!source.length)return null;dest.push(current);current=source.pop();key='';show();return JSON.parse(current);}
   };

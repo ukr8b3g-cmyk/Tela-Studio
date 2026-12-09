@@ -1,6 +1,6 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.11 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)
+[日本語](#日本語) · [Download v0.1.0-beta.12 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
@@ -10,9 +10,26 @@ The screenshots show the experimental Windows interface.
 
 [Setup](#1-start-and-set-up) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
 
+## Beta.12 performance
+
+Studio reuses its numeric filename comparator while sorting each model list and reads the previous edit state once when recording Undo history. Identical inputs were measured before and after each change. The table shows median CPU processing times.
+
+| Operation | Beta.11 | Beta.12 |
+| --- | ---: | ---: |
+| Scan and sort 100 test files | 5.89 ms | 3.14 ms |
+| Scan and sort 1,000 test files | 52.43 ms | 20.90 ms |
+| Scan and sort 5,000 test files | 240.89 ms | 95.05 ms |
+| Scan and sort the installed 13-file library | 2.17 ms | 2.11 ms |
+| Record an edit and autosave a 20-shot project | 0.16 ms | 0.14 ms |
+| Record an edit and autosave a 500-shot project | 5.15 ms | 4.80 ms |
+
+The model-list test used Node.js 22.23.5 and included directory traversal, file-size lookup, and sorting. The edit test used Edge 158 with the same project data and browser storage operations. Model order and sizes, Undo/Redo, and restored autosave data matched. GPU generation was outside the scope of this benchmark.
+
+**Test PC** · Ryzen 9 3900X · 64 GiB RAM · Windows 11 Pro (build 26300) · GeForce RTX 5060 Ti 16 GB.
+
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.11-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract `Tela-Studio-v0.1.0-beta.12-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -249,7 +266,7 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 ## 日本語
 
-[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.11](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.12](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
@@ -259,9 +276,26 @@ Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集ア�
 
 [セットアップ](#1-起動と自動セットアップ) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
 
+### Beta.12の処理時間
+
+モデル一覧の並べ替えではファイル名の比較処理を再利用し、編集履歴の記録では直前の状態を1回だけ読み取るようにしました。同じ入力で変更前後を測定したCPU処理時間の中央値です。
+
+| 処理 | Beta.11 | Beta.12 |
+| --- | ---: | ---: |
+| テスト用ファイル100件の一覧取得 | 5.89 ms | 3.14 ms |
+| テスト用ファイル1,000件の一覧取得 | 52.43 ms | 20.90 ms |
+| テスト用ファイル5,000件の一覧取得 | 240.89 ms | 95.05 ms |
+| 導入済みモデル13件の一覧取得 | 2.17 ms | 2.11 ms |
+| 20ショットの編集履歴の記録と自動保存 | 0.16 ms | 0.14 ms |
+| 500ショットの編集履歴の記録と自動保存 | 5.15 ms | 4.80 ms |
+
+モデル一覧はNode.js 22.23.5で、フォルダーの走査、ファイルサイズの取得、並べ替えを測定しました。編集履歴はEdge 158で、同じプロジェクトとブラウザーの保存処理を使いました。モデルの順番とサイズ、元に戻す・やり直す操作、自動保存からの復元結果は一致しました。今回の計測はCPU処理を対象としています。
+
+**計測PC** · Ryzen 9 3900X · RAM 64 GiB · Windows 11 Pro（ビルド26300） · GeForce RTX 5060 Ti 16 GB。
+
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.11)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
