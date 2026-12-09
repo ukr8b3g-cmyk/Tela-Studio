@@ -22,19 +22,34 @@ On Windows x64, Studio selects cu134 for NVIDIA drivers reporting CUDA 13 or lat
 
 ## 2. Prepare the model files
 
-Setup installs the runtime and video tools. Download the large model files yourself. Choose one of the two checkpoints below. **Ref2VA** is used in the verified first-shot example. Use **FL2VA** when working with start and end images. Place the files under `models/` in the unpacked app folder, or choose your existing library in **Models & LoRA → Model Folder**. Open the distributor’s file list and match the exact filename in the table. [Comfy-Org checkpoint file list](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/diffusion_models)
+### Download manually
 
-| File | Subfolder | Purpose |
+Choose one checkpoint, one text encoder, the Video VAE, and the Audio VAE. Click each filename to open its distributor’s file page. Put the files in the listed subfolders under the app’s `models/` folder. To reuse a model library, select it in **Models & LoRA → Model Folder**. You can also select an existing file with **Browse…** or place a symbolic link in the listed subfolder.
+
+| File | Subfolder under `models/` | Use |
 | --- | --- | --- |
-| `minimax_h3_ref2va_pruned_int8_convrot.safetensors` · 20.97 GB | `diffusion_models/` | Comfy-Org Ref2VA INT8 ConvRot. Verified first-shot configuration. |
-| `minimax_h3_fl2va_pruned_int8_convrot.safetensors` · 20.97 GB | `diffusion_models/` | Comfy-Org FL2VA INT8 ConvRot. Start and end images. |
-| [qwen3vl_32b_minimax_h3_int4.safetensors](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/blob/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) · 14.73 GB | `text_encoders/` | Text encoder for RTX 30, 40 and 50 series. RTX 50 can also use the [NVFP4 encoder](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) (15.69 GB). |
-| [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) · 2.81 GB | `vae/` | One file handles video encoding and decoding. |
-| [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) · 605 MB | `vae/` | Required for the example with sound. It decodes the soundtrack. |
-| [pika_h3_flex_ref2va_v1_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) · 1.96 GB | `loras/` | Pika H3 Flex LoRA for Ref2VA. |
-| [pika_h3_flex_fl2va_comfy_bf16.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/main/comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors) · 1.96 GB | `loras/` | Pika H3 Flex LoRA for FL2VA. |
+| [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` | Comfy-Org Ref2VA INT8 ConvRot. Used by the first-shot example and for reference-guided video. |
+| [minimax_h3_fl2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` | Comfy-Org FL2VA INT8 ConvRot. For video from a start image or start and end images. |
+| [qwen3vl_32b_minimax_h3_int4.safetensors](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/blob/7b3aca37f1a8447cf60e64108a0e6ae12a5cec2b/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) · 14.73 GB | `text_encoders/` | INT4 text encoder for RTX 30, 40, and 50 series. |
+| [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) · 15.69 GB | `text_encoders/` | NVFP4 AWQ text encoder option for RTX 50 (Blackwell). |
+| [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors) · 2.81 GB | `vae/` | Video VAE for encoding and decoding. |
+| [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_audio_vae_fp32.safetensors) · 605 MB | `vae/` | Audio VAE required for video with sound. |
 
-If you already have a compatible file, use **Browse** to select it or place a symbolic link in the subfolder shown in the table. Its target must point to the existing model file. Install both Pika LoRAs from **Runtime setup → Download LoRAs** (about 3.92 GB total), then select the one that matches the checkpoint. The text encoder, video VAE and audio VAE can be shared.
+### Download in Studio
+
+Open **Settings → Runtime setup → Download LoRAs**, select the LoRA for your checkpoint or preset, and click **Review downloads**. Studio shows the total and destination before you confirm. For the first-shot example, select **Ref2VA · Pika**. Choose **FL2VA · Pika** when using the FL2VA checkpoint with Pika 6.
+
+| File | Subfolder under `models/` | Use |
+| --- | --- | --- |
+| [pika_h3_flex_ref2va_v1_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) · 1.96 GB | `loras/` | Pika 6 for Ref2VA |
+| [pika_h3_flex_fl2va_comfy_bf16.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/ca45d99f9b1d1859ffb9dc1cd6bfaaa994257f56/comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors) · 1.96 GB | `loras/` | Pika 6 for FL2VA |
+| [anyflow2_h3_ref2va_33b_4step_bf16.safetensors](https://huggingface.co/sfumato-ai/AnyFlow2-H3-safetensors/blob/307aed09492004934638de633180ac1b718b82fb/anyflow2_h3_ref2va_33b_4step_bf16.safetensors) · 2.78 GB | `loras/` | AnyFlow 2.0 Ref2VA · 4 Steps |
+| [anyflow2_h3_t2va_33b_4step_bf16.safetensors](https://huggingface.co/sfumato-ai/AnyFlow2-H3-safetensors/blob/307aed09492004934638de633180ac1b718b82fb/anyflow2_h3_t2va_33b_4step_bf16.safetensors) · 2.78 GB | `loras/` | AnyFlow 2.0 T2VA · 4 Steps |
+| [minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/186455f4c2a878eb57d5c7916c5b0f71a77e8ceb/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors) · 1.96 GB | `loras/` | LightX2V v1.0 for FL2VA · 8 Steps |
+| [codecopsd_minimax_h3_ref2va.safetensors](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/bbed8513c65d06008f07d4e6be7140eab86c6d41/codecopsd_minimax_h3_ref2va.safetensors) · 2.62 GB | `loras/` | CodecOPSD reference LoRA for Ref2VA |
+| [steppe_h3_video_259M_4step.safetensors](https://huggingface.co/TensorForger/Steppe-H3-Video/blob/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors) · 520 MB | `latent_upscale_models/` | Steppe · 4-step upscale weights |
+
+For CodecOPSD, select **Generation Settings → Reference Tokens → CodecOPSD** to open setup for the required components. For Steppe, select **Output Resolution → Upscale → Steppe** and use **Setup…**. Studio can download each feature’s missing weights and compatible engine after you confirm.
 
 ## 3. Generate the first clip
 
@@ -256,19 +271,34 @@ Windows x64で、NVIDIAドライバーの対応CUDAが13以上ならcu134、そ�
 
 ### 2. モデルファイルの準備
 
-自動セットアップの対象は実行環境と動画ツールです。大容量のモデルは手動で用意します。チェックポイントは次の2本から1本を選びます。作例で動作を確認したのは **Ref2VA** です。開始画像と終了画像を使う場合は **FL2VA** を選べます。解凍先の `models/` の下に置くか、**モデル・LoRA → モデルフォルダー** で普段使っているフォルダーを指定します。配布元の一覧では表と同じファイル名を探してください。 [Comfy-Orgのチェックポイント一覧](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/diffusion_models)
+#### 手動で用意するファイル
 
-| ファイル | 配置先 | 用途 |
+チェックポイントとテキストエンコーダーをそれぞれ1本選び、動画VAEと音声VAEを用意します。表のファイル名をクリックすると配布元の個別ページが開きます。解凍先の `models/` 以下に、表のとおり配置してください。既存のモデルフォルダーを使う場合は **モデル・LoRA → モデルフォルダー** で指定します。手元のファイルを **参照…** で選ぶか、表の配置先にシンボリックリンクを置く方法もあります。
+
+| ファイル | `models/` 内の配置先 | 用途 |
 | --- | --- | --- |
-| `minimax_h3_ref2va_pruned_int8_convrot.safetensors` · 20.97 GB | `diffusion_models/` | Comfy-Org Ref2VA INT8 ConvRot。作例で動作確認済み。 |
-| `minimax_h3_fl2va_pruned_int8_convrot.safetensors` · 20.97 GB | `diffusion_models/` | Comfy-Org FL2VA INT8 ConvRot。開始・終了画像向け。 |
-| [qwen3vl_32b_minimax_h3_int4.safetensors](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/blob/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) · 14.73 GB | `text_encoders/` | RTX 30／40／50向けテキストエンコーダー。RTX 50では [NVFP4版](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors)（15.69 GB）も使えます。 |
-| [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) · 2.81 GB | `vae/` | 動画VAE。映像のエンコードとデコードを1本で行います。 |
-| [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) · 605 MB | `vae/` | 音声VAE。音を出力するファイルで、音声付き作例に必須です。 |
-| [pika_h3_flex_ref2va_v1_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) · 1.96 GB | `loras/` | Ref2VA用Pika H3 Flex LoRA。 |
-| [pika_h3_flex_fl2va_comfy_bf16.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/main/comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors) · 1.96 GB | `loras/` | FL2VA用Pika H3 Flex LoRA。 |
+| [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` | Comfy-Org Ref2VA INT8 ConvRot。初回の作例や参照素材を使う動画向け。 |
+| [minimax_h3_fl2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` | Comfy-Org FL2VA INT8 ConvRot。開始画像、または開始・終了画像からの動画向け。 |
+| [qwen3vl_32b_minimax_h3_int4.safetensors](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/blob/7b3aca37f1a8447cf60e64108a0e6ae12a5cec2b/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) · 14.73 GB | `text_encoders/` | RTX 30／40／50向けのINT4テキストエンコーダー。 |
+| [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) · 15.69 GB | `text_encoders/` | RTX 50（Blackwell）向けのNVFP4 AWQテキストエンコーダー。 |
+| [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors) · 2.81 GB | `vae/` | 映像のエンコードとデコードに使う動画VAE。 |
+| [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_audio_vae_fp32.safetensors) · 605 MB | `vae/` | 音声付き動画に必要な音声VAE。 |
 
-手元に同じファイルや互換モデルがある場合は、各欄の **参照…** で直接指定するか、表の配置先にファイルへのシンボリックリンクを作成します。**実行環境のセットアップ → LoRAを取得** でPika LoRAを2本入れます（合計約3.92 GB）。生成時はチェックポイントに対応する1本を選びます。テキストエンコーダー、動画VAE、音声VAEは共用できます。
+#### Studioから取得できるファイル
+
+**設定 → 実行環境のセットアップ → LoRAを取得** を開き、チェックポイントやプリセットに合うLoRAを選んで **取得内容を確認** を押します。容量と保存先を確認してからダウンロードします。初回の作例には **Ref2VA · Pika**、FL2VAでPika 6を使う場合は **FL2VA · Pika** を選びます。
+
+| ファイル | `models/` 内の配置先 | 用途 |
+| --- | --- | --- |
+| [pika_h3_flex_ref2va_v1_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) · 1.96 GB | `loras/` | Ref2VA用のPika 6 |
+| [pika_h3_flex_fl2va_comfy_bf16.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/ca45d99f9b1d1859ffb9dc1cd6bfaaa994257f56/comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors) · 1.96 GB | `loras/` | FL2VA用のPika 6 |
+| [anyflow2_h3_ref2va_33b_4step_bf16.safetensors](https://huggingface.co/sfumato-ai/AnyFlow2-H3-safetensors/blob/307aed09492004934638de633180ac1b718b82fb/anyflow2_h3_ref2va_33b_4step_bf16.safetensors) · 2.78 GB | `loras/` | AnyFlow 2.0 Ref2VA・4ステップ |
+| [anyflow2_h3_t2va_33b_4step_bf16.safetensors](https://huggingface.co/sfumato-ai/AnyFlow2-H3-safetensors/blob/307aed09492004934638de633180ac1b718b82fb/anyflow2_h3_t2va_33b_4step_bf16.safetensors) · 2.78 GB | `loras/` | AnyFlow 2.0 T2VA・4ステップ |
+| [minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/186455f4c2a878eb57d5c7916c5b0f71a77e8ceb/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors) · 1.96 GB | `loras/` | FL2VA用のLightX2V v1.0・8ステップ |
+| [codecopsd_minimax_h3_ref2va.safetensors](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/bbed8513c65d06008f07d4e6be7140eab86c6d41/codecopsd_minimax_h3_ref2va.safetensors) · 2.62 GB | `loras/` | CodecOPSDのRef2VA参照用LoRA |
+| [steppe_h3_video_259M_4step.safetensors](https://huggingface.co/TensorForger/Steppe-H3-Video/blob/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors) · 520 MB | `latent_upscale_models/` | Steppeのアップスケール用4ステップ重み |
+
+CodecOPSDは **生成設定 → 参照トークン → CodecOPSD** からセットアップを開きます。Steppeは **出力解像度 → アップスケール → Steppe** の **セットアップ…** を押します。どちらも確認後に、足りない重みと対応エンジンをStudioから取得できます。
 
 ### 3. 最初の動画を生成
 
