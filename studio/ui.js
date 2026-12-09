@@ -8,14 +8,14 @@ import {editHistory,projectFiles} from './editor.js';
 import {dimensions,sourceVideoFrame,outputCanvas,videoGrid,videoAspectSource,videoGeometry,usesSteppe,steppeMultiplier,steppeModelId} from './resolution.js';
 import {dwdSchedule,dwdCheckpoint,dwdAdapterFor,dwdNativeModel} from './dwd.js';
 import {longSchedule} from './continuation.js';
-import {presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,singularityW4A8,presets,presetValues,flPikaSchedule,refPikaSchedule,generationPresets,samplerOptions,sigmaKnots,endpointImage} from './presets.js';
+import {explicitVramBudget,presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,singularityW4A8,presets,presetValues,flPikaSchedule,refPikaSchedule,generationPresets,samplerOptions,sigmaKnots,endpointImage} from './presets.js';
 import {migrateX2Shot,x2Grid,x2Schedule,x2Weights,x2AttentionLabels} from './x2.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const button=(text,action,title)=>{const b=el('button','',text);b.type='button';b.onclick=action;if(title)b.title=title;return b;};
 const opt=(select,value,text)=>select.add(new Option(text,value));
 const storage='tela-studio-project-v1', shotDrag='application/x-tela-shot', assetDrag='application/x-tela-asset';
-const defaultBudget=()=>cfg.preferences.budget??'auto';
+const defaultBudget=()=>explicitVramBudget(cfg.preferences.budget);
 const labels=()=>({fl:tr('動画'),ref:tr('参照動画'),still:tr('静止画')});
 const states=()=>({waiting:tr('待機中'),running:tr('生成中'),done:tr('完了'),failed:tr('失敗'),cancelled:tr('中止'),interrupted:tr('中断')});
 let modelPresetId="",modelPresetShotId;
@@ -74,8 +74,7 @@ function readProject(raw){
   const shots=raw.shots.map(s=>{
     if(!s||typeof s.id!=='string'||ids.has(s.id)||!Object.hasOwn(labels(),s.mode)||!Array.isArray(s.refs)||!s.refs.every(id=>typeof id==='string'))throw Error(tr('ショットの形式を確認してください。'));
     for(const key of ['name','prompt','model','lora','audio','first','last'])if(typeof s[key]!=='string')throw Error(tr('設定が欠けています。'));
-    const budget=s.budget??defaultBudget();
-    if(typeof budget!=='string')throw Error(tr('設定が欠けています。'));
+    const budget=explicitVramBudget(s.budget,defaultBudget());
     for(const key of ['width','height','steps','frames'])if(!Number.isSafeInteger(s[key]))throw Error(tr('数値設定を確認してください。'));
     if(!Number.isSafeInteger(s.seed)&&typeof s.seed!=='string')throw Error(tr('数値設定を確認してください。'));
     ids.add(s.id);
@@ -314,7 +313,8 @@ function drawTimeline(){
 function drawEditor(){
   const s=active();
   $('name').value=runName(s);
-  for(const k of ['prompt','steps','seed','budget'])$(k).value=s[k];
+  for(const k of ['prompt','steps','seed'])$(k).value=s[k];
+  $('budget').value=explicitVramBudget(s.budget,defaultBudget());
   $('chunkField').hidden=s.mode==='still';$('chunked').checked=s.chunked===true;
   $('spark').checked=s.spark!==false;drawWeights(s);
   $('audioLabel').hidden=$('durationLabel').hidden=s.mode==='still';fillSizes();fillDuration();drawSlots();drawTimeline();drawAssets();drawHistory();
@@ -628,6 +628,7 @@ async function takeDetails(j){
       for(const key of ['keyframes','windows','windowPrompt','refWindows','refmods','customSigmas','performance','edit','firstForRef'])delete target[key];
       for(const key of ['requestedSeconds','chunked','manualWeights','extraLoras','method','mask','sound','audioPreset','speechClarity','refTokens','codecLora','refMegapixels','ratioAsset','shelfRatio','ratioPreset','megapixels','negative','sampler','schedule','videoShift','audioShift','presetSettings','x2Attention','upscale','steppeScale','cfg','crf','engineConfig','customTitle','copyCount'])delete target[key];Object.assign(target,{strength:1,autoImageSize:false,followRatio:false,aspect:null},fields);target.schedule=scheduleFor(target);target.engineConfig=libraryFor(target,true);Object.assign(target,relocateModelLibrary(target,cfg.preferences.retiredModelRoots,cfg.paths.defaultModels));if(d.seed!==undefined)target.seed=d.seed;
       if(target.schedule===longSchedule&&!target.presetSettings?.longBackend)target.presetSettings={...target.presetSettings,longBackend:'tela'};
+      target.budget=explicitVramBudget(target.budget,defaultBudget());
       persist();drawEditor();$('takeDialog').close();notice(tr('ショットの生成設定を復元しました。'));}));
   }
   $('takeDialog').showModal();
@@ -639,7 +640,7 @@ async function regenerateTake(j,control){
   clearGenerationError();
   try{
     const {shot,seed}=await api('/jobs/'+j.id+'/details');
-    const [id]=await api('/api/jobs',[{...shot,seed:seed??shot.seed}]);
+    const [id]=await api('/api/jobs',[{...shot,budget:explicitVramBudget(shot.budget,defaultBudget()),seed:seed??shot.seed}]);
     logId=id;
     notice(tr('1 ショットをキューに追加しました。'));
     await refresh();
@@ -1735,13 +1736,14 @@ function wireStudio(){
     });
   };
   $('prefBudget').onchange=guarded(async event=>{
-    const field=event.currentTarget,budget=field.value;
+    const field=event.currentTarget,budget=explicitVramBudget(field.value,defaultBudget());
+    field.value=budget;
     try{await saveStudioSettings({budget});}
     finally{if(field.value===budget)field.value=defaultBudget();}
   });
   $('savePrefs').onclick=guarded(async()=>{
     await settingsSave;
-    editing.budget=$('prefBudget').value;collectLibrarySettings(editing);
+    editing.budget=explicitVramBudget($('prefBudget').value,defaultBudget());collectLibrarySettings(editing);
     await saveStudioSettings({...editing});
     updateLanguage(cfg.preferences.language);$('settingsDialog').close();
     if(!cfg.preferences.autosave)localStorage.removeItem(storage);else persist();
@@ -1790,7 +1792,9 @@ function wire(){
     const next=Number((value+(e.key==='ArrowUp'?1:-1)).toFixed(6));
     commitDuration(Math.min(maxSeconds,Math.max(minSeconds,next)));
   };
-  for(const [popover,trigger] of [[choices,menu],[$('mpChoices'),$('mpMenu')],[$('steppeChoices'),$('steppeMenu')]]){
+  const budgetFields=['budget','prefBudget'];
+  const budgetMenus=budgetFields.map(id=>[$(id+'Choices'),$(id+'Menu')]);
+  for(const [popover,trigger] of [[choices,menu],[$('mpChoices'),$('mpMenu')],[$('steppeChoices'),$('steppeMenu')],...budgetMenus]){
     popover.addEventListener('beforetoggle',event=>{
       if(event.newState!=='open')return;
       const r=trigger.getBoundingClientRect(),below=innerHeight-r.bottom;
@@ -1799,12 +1803,30 @@ function wire(){
       popover.style.bottom=below>=248?'auto':innerHeight-r.top+4+'px';
     });
   }
+  for(const id of budgetFields){
+    const field=$(id),popover=$(id+'Choices');
+    popover.addEventListener('beforetoggle',event=>{
+      if(event.newState!=='open')return;
+      popover.replaceChildren(...['4gb','6gb','8gb','10gb','12gb','16gb','24gb'].map(value=>
+        button(value.replace('gb',' GB'),()=>{
+          popover.hidePopover();
+          field.value=value;
+          field.dispatchEvent(new Event('change',{bubbles:true}));
+          field.focus();
+        })));
+    });
+  }
   choices.addEventListener('click',e=>{
     const preset=e.target.closest('[data-seconds]');
     if(!preset)return;
     commitDuration(Number(preset.dataset.seconds));choices.hidePopover();duration.focus();
   });
-  for(const k of ['name','prompt','model','budget','steps','seed','width','height','spark']){
+  $('budget').onchange=event=>{
+    const field=event.currentTarget;
+    field.value=active().budget=explicitVramBudget(field.value,defaultBudget());
+    persist();
+  };
+  for(const k of ['name','prompt','model','steps','seed','width','height','spark']){
     $(k).addEventListener(['name','prompt'].includes(k)?'input':'change',()=>{
       const s=active(),field=$(k);
       s[k]=k==='spark'?field.checked:['width','height','steps'].includes(k)?field.valueAsNumber:field.value;
@@ -1858,7 +1880,7 @@ async function submit(shots,joining=false){
       if(shots.some(s=>s.schedule!==dwdSchedule&&!s.model))throw Error('生成モデルを見つけられません。モデルフォルダーまたはチェックポイントを指定してください。');
       for(const s of shots)if(s.followRatio)await followAspect(s);
     }
-    const batch=shots.map(({modeChoices,...s})=>({...s,name:runName(s),projectId:project.projectId,refs:s.mode==='fl'?[]:s.mode==='still'?s.refs.filter(id=>assets.get(id)?.kind==='image'):s.refs}));
+    const batch=shots.map(({modeChoices,...s})=>({...s,budget:explicitVramBudget(s.budget,defaultBudget()),name:runName(s),projectId:project.projectId,refs:s.mode==='fl'?[]:s.mode==='still'?s.refs.filter(id=>assets.get(id)?.kind==='image'):s.refs}));
     const ids=await api(joining?'/api/sequence':'/api/jobs',batch);for(const id of ids)submitted.add(id);logId=ids[0];notice(joining?tr('動画の連結をキューに追加しました。'):ids.length+tr(' ショットをキューに追加しました。'));await refresh();
   }catch(error){showGenerationError(error.message);throw error;}finally{$('render').disabled=$('all').disabled=$('join').disabled=false;}
 }

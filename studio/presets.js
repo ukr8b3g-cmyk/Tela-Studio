@@ -8,6 +8,14 @@ export const flPikaSchedule='flPika6';
 export const refPikaSchedule='refPika6';
 export const singularityW4A8='Minimax-h3_Singularity_ref2va_v1.3_Pruned_w4a8.safetensors';
 
+export const defaultVramBudget='12gb';
+export function explicitVramBudget(value,fallback=defaultVramBudget){
+  const budget=typeof value==='string'?value.trim().toLowerCase():'';
+  if(!budget||budget==='undefined')return fallback;
+  if(['auto','0','off','none'].includes(budget))return defaultVramBudget;
+  return budget;
+}
+
 export const generationPresets={
   standard:{label:'Tela標準 · Pika 6ステップ',
     help:'素材に合わせてFL2VAまたはRef2VAの標準モデルとPika LoRAを選びます。',

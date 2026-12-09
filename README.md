@@ -1,6 +1,6 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.12 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)
+[日本語](#日本語) · [Download v0.1.0-beta.13 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.13)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
@@ -29,7 +29,7 @@ The model-list test used Node.js 22.23.5 and included directory traversal, file-
 
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.12-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract `Tela-Studio-v0.1.0-beta.13-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -71,7 +71,7 @@ For CodecOPSD, select **Generation Settings → Reference Tokens → CodecOPSD**
 ## 3. Generate the first clip
 
 1. Keep the example starting image and prompt. Under **Models & LoRA**, select Ref2VA INT8 ConvRot, its Pika LoRA at strength **1** using **branch**, the text encoder, the Video VAE and the Audio VAE.
-2. For a new video shot, **Generation Settings** opens with **LCM**, **Pika H3 Flex (6 Steps)**, **CFG 1**, **seed −1** (random) and automatic Attention precision, Spark enabled and automatic VRAM budget. To enter a different number of steps, choose **Calculate from Steps and Shift** in **Scheduler**. The sampler and LoRA are separate controls.
+2. For a new video shot, **Generation Settings** opens with **LCM**, **Pika H3 Flex (6 Steps)**, **CFG 1**, **seed −1** (random) and automatic Attention precision, with Spark enabled and a 12 GB VRAM budget. To enter a different number of steps, choose **Calculate from Steps and Shift** in **Scheduler**. The sampler and LoRA are separate controls. Choose a numeric VRAM budget from the dropdown or enter a value such as 7230mb. Studio opens older shots saved with Auto at 12 GB.
 3. The first shot targets **5 seconds** at **0.6 MP** and follows the starting image’s aspect ratio. Click **Generate Selected Shot**. The MP4 goes to `outputs/` by default. **History** shows recording time, settings and **Regenerate**. If you remove an MP4, its settings stay accessible under **Output File Missing**.
 
 For long videos, **Smooth Segment Joins** blends overlapping generation segments to reduce abrupt changes in motion and audio. See the checkbox’s hover help.
@@ -251,6 +251,8 @@ Both models kept the window frame and menu board stable through the sampled endi
 
 ### Reproduce the six clips
 
+Use [beta.12](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12) to reproduce the original Auto VRAM budget used in these measurements.
+
 1. In a new video shot, put the example photo in **Start Image**, leave **Add Reference** and **End Image** empty, and paste the benchmark prompt linked above. Use the **Start Image** slot for both FL2VA and Ref2VA.
 2. Select either INT8 ConvRot checkpoint and its matching Pika H3 Flex LoRA under **Models & LoRA**. Set the LoRA to strength **1** and **branch**. Use the shared text encoder and VAEs listed above.
 3. Under **Generation Settings**, set **LCM**, **Pika H3 Flex (6 Steps)**, **CFG 1**, seed **1428771543**, and **Generated Audio (Standard)**. Enable Spark and leave Attention Precision and the VRAM budget on Auto. Set **Aspect Ratio** to **Match Media** and **Megapixels** to **0.6**.
@@ -266,7 +268,7 @@ Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on 
 
 ## 日本語
 
-[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.12](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.13](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.13)
 
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
 
@@ -295,7 +297,7 @@ Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集ア�
 
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.13)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
@@ -337,7 +339,7 @@ CodecOPSDは **生成設定 → 参照トークン → CodecOPSD** からセッ�
 ### 3. 最初の動画を生成
 
 1. 作例の開始画像とプロンプトを使います。**モデル・LoRA** でRef2VA INT8 ConvRot、対応するPika LoRA（強度 **1**、**branch**）、テキストエンコーダー、動画VAE、音声VAEを選びます。
-2. 新規動画ショットの **生成設定** は **LCM**、**Pika H3 Flex（6ステップ）**、**CFG 1**、**シード −1**（ランダム）、Attention精度とVRAM予算は自動、Sparkはオンです。ステップ数を変えるには、**スケジューラー → ステップ数・Shiftから計算** を選びます。サンプラーとLoRAはそれぞれ選択できます。
+2. 新規動画ショットの **生成設定** は **LCM**、**Pika H3 Flex（6ステップ）**、**CFG 1**、**シード −1**（ランダム）、Attention精度は自動、Sparkはオン、VRAM予算は12 GBです。ステップ数を変えるには、**スケジューラー → ステップ数・Shiftから計算** を選びます。サンプラーとLoRAはそれぞれ選択できます。VRAM予算は候補から選ぶか、7230mbのように入力できます。以前の自動設定で保存したショットは12 GBで開きます。
 3. 初回作例は **5秒・0.6 MP** で、開始画像の縦横比に合わせます。**選択ショットを生成** を押すと、初期設定では `outputs/` にMP4が保存されます。**履歴** から生成時間、使用設定、**再生成** を確認できます。MP4を消した場合は **出力ファイルなし** から設定を確認できます。
 
 長尺動画で分割生成する場合は、**区間の継ぎ目補正** で前後の映像と音声をなじませます。詳しくはチェック欄にマウスを重ねると表示されます。
@@ -516,6 +518,8 @@ FL2VAとRef2VAの両方で、同じ写真を **開始画像** の枠に置き、
 [開始画像](examples/first-shot.webp) · [プロンプト](docs/benchmarks/start-image-06mp/prompt.txt) · [全6試行の計測データ](docs/benchmarks/start-image-06mp/measurements.json)
 
 #### 6本の再現手順
+
+測定時と同じVRAM予算の自動設定で再現するには、[beta.12](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.12)を使用します。
 
 1. 新しい動画ショットの **開始画像** に作例の写真を置き、**参照素材を追加** と **終了画像** の枠は空欄にします。上のリンクからプロンプトを貼り付けます。FL2VAでもRef2VAでも、写真を置く枠は同じです。
 2. **モデル・LoRA** でどちらかのINT8 ConvRotチェックポイントと、対応するPika H3 Flex LoRAを選びます。LoRAは強度 **1**、適用方式 **branch**。テキストエンコーダーとVAEは上記の共通構成を使います。

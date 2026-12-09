@@ -132,10 +132,12 @@ body.h3ez-studio .ez-inspector>.section~*{flex-shrink:0}
 body.h3ez-studio .ez-inspector #prompt{height:104px;min-height:72px;padding:9px 11px}
 #durationLabel{display:grid;min-width:0}
 .durationField{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:4px}
+.vramBudgetField{display:grid;gap:4px;min-width:0}
+.vramBudgetField input{width:100%;min-width:0}
 body.h3ez-studio .ez-inspector :is(#name,#durationSeconds,#ratioPreset,#megapixels,#durationMenu,#mpMenu,#sizeDetailsButton){height:32px;min-height:32px}
 body.h3ez-studio #durationSeconds{appearance:textfield}
 #durationSeconds::-webkit-inner-spin-button,#durationSeconds::-webkit-outer-spin-button{appearance:none}
-body.h3ez-studio :is(#durationMenu,#mpMenu){width:34px;padding:0;font-size:19px;line-height:1}
+body.h3ez-studio :is(#durationMenu,#mpMenu,#budgetMenu,#prefBudgetMenu){width:34px;padding:0;font-size:19px;line-height:1}
 .numberChoices{position:fixed;inset:auto;margin:0;padding:4px;min-width:100px;max-height:min(46vh,260px);overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}
 .numberChoices:popover-open{display:grid;gap:2px}
 .numberChoices button{text-align:left;min-height:33px}

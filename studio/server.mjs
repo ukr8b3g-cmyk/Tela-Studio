@@ -2,7 +2,7 @@ import {durationFrames,maxVideoFrames} from './duration.js';
 import {compareVideos} from './server-video-comparison.mjs';
 import {snapshotComponents,snapshotLoggedComponents,componentHistory} from './component-history.mjs';
 import {dwdSchedule,dwdModel,dwdAdapter,dwdCheckpoint,dwdAdapterFor} from './dwd.js';
-import {presets,presetValues,presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,beta57Knots,flPikaSchedule,refPikaSchedule,flPikaKnots,sigmaKnots,samplersWithHistory,renderPrompt,endpointImage} from './presets.js';
+import {defaultVramBudget,explicitVramBudget,presets,presetValues,presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,beta57Knots,flPikaSchedule,refPikaSchedule,flPikaKnots,sigmaKnots,samplersWithHistory,renderPrompt,endpointImage} from './presets.js';
 import {migrateX2Shot,x2Schedule,x2Weights} from './x2.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -179,8 +179,8 @@ async function thumbnail(j,strip=false){
 const settingsFile=path.join(dataRoot,'studio-settings.json');
 let preferences=fs.existsSync(settingsFile)?readJSON(settingsFile):{modes:{}};
 if(!engineChoices.includes(preferences.standardEngine))preferences.standardEngine=defaultEngine;
-try{preferences.budget=vramBudget(preferences.budget);}
-catch{preferences.budget='auto';}
+try{preferences.budget=vramBudget(explicitVramBudget(preferences.budget));}
+catch{preferences.budget=defaultVramBudget;}
 let idleSince=null,releaseTimer=null,releaseDeadline=null,releaseError='';
 function queueBusy(){
   return working||[...jobs.values()].some(j=>j.state==='waiting');
@@ -234,15 +234,15 @@ function outputFolder(settings){
   return settings.outputMode==='subfolder'&&settings.outputSubfolder?path.join(root,settings.outputSubfolder):root;
 }
 function vramBudget(value){
-  const budget=typeof value==='string'?value.trim().toLowerCase():'';
+  const budget=typeof value==='string'?value.trim().toLowerCase():null;
   if(!budget||['auto','0','off','none','undefined'].includes(budget))return 'auto';
   const match=/^((?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?)\s*(gb|gib|mb|mib)$/.exec(budget);
-  if(!match||!Number.isFinite(Number(match[1]))||Number(match[1])<=0)fail('VRAM予算はauto、10gb、7230mbなどで入力してください。');
+  if(!match||!Number.isFinite(Number(match[1]))||Number(match[1])<=0)fail('予算は12gb、7230mbなどの形式で入力してください。');
   return match[1]+match[2];
 }
 function savePreferences(value){
   // Keep legacy library settings only for projects saved before each shot stored its library.
-  const budget=vramBudget(value.budget==='undefined'?preferences.budget:value.budget??preferences.budget);
+  const budget=vramBudget(explicitVramBudget(value.budget,preferences.budget));
   const backend=value.backend??preferences.backend??defaultBackend;
   if(!['cli','serve'].includes(backend))fail('生成方式を確認してください。');
   const idleMinutes=integer(value.idleMinutes??preferences.idleMinutes??0,0,Math.floor((Number.MAX_SAFE_INTEGER-Date.now())/60000),'自動解放までの分数');
@@ -474,7 +474,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
       fail('ガイド動画で区間の継ぎ目補正を使うには、参照トークンを「すべて」にして参照マスクを外してください。現在の参照設定を使う場合は区間の継ぎ目補正をオフにしてください。');
   }
   // Tela aligns the final window to the requested length. --last-frame uses that final frame.
-  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(cfg),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',vramBudget(s.budget),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
+  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(cfg),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',vramBudget(explicitVramBudget(s.budget,preferences.budget)),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
   if(audioSource)args.push('--audio',audioSource);
   args.push(...windowArgs);
   args.push(...performanceArgs(s.performance));
@@ -701,6 +701,7 @@ async function finishSourceVideo(input,output,frame,s,signal){
 }
 function renderRequest(raw){
   const s={...migrateX2Shot(raw)};
+  s.budget=vramBudget(explicitVramBudget(s.budget,preferences.budget));
   if(usesSteppe(s)&&s.schedule===dwdSchedule)fail('Steppe 2倍には対応するTelaの動画VAE生成が必要です。');
   s.seed=renderSeed(s.seed);
   s.prompt??='';
