@@ -13,12 +13,9 @@ export const longLabel=backend=>({none:'なし',tela:'Tela B',continuum:'Continu
 export const dwdRuntimeHint='DWD 1.5でTela Bを使うには対応版のTelaが必要です。現在は1回で生成します。';
 export const dwdContinuumHint='DWD 1.5の長尺生成にはTela Bを選べます。';
 
-export function longWindows(frames,steps){
-  const window=141, overlap=22, stride=window-overlap;
-  if(frames<=window)return {renderFrames:frames,args:[]};
+export function longWindowArgs(frames,steps){
+  const window=141, overlap=22;
+  if(frames<=window)return [];
   const blend=steps>1?'warmup:'+Math.min(3,steps-1)+':5':'pin:5';
-  return {
-    renderFrames:window+Math.ceil((frames-window)/stride)*stride,
-    args:['--window-frames',String(window),'--window-overlap',String(overlap),'--window-rope','local','--window-blend',blend]
-  };
+  return ['--window-frames',String(window),'--window-overlap',String(overlap),'--window-rope','local','--window-blend',blend];
 }

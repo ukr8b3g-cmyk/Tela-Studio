@@ -14,7 +14,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {inspectRenderLog,nativeAttentionPlan,nativeAttentionResult} from './render-log.mjs';
 import {generatedAudioArgs,usesSpeechClarity} from './generated-audio.mjs';
 import {Resident,servePlan} from './resident.mjs';
-import {longSchedule,longModel,longBackendFor,longLabel,longWindows} from './continuation.js';
+import {longSchedule,longModel,longBackendFor,longLabel,longWindowArgs} from './continuation.js';
 import {pipeline} from 'node:stream/promises';
 import {roles,scan,weight,directory,pick,reveal,outputFile,publishOutput} from './files.mjs';
 import {captureHud} from './render-log.mjs';
@@ -203,7 +203,8 @@ function scheduleRelease(){
 }
 const evidence=new Map();
 const standardWindows=s=>['fl','ref'].includes(s.mode)&&s.chunked===true;
-const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindows(s.frames,s.steps).args.length>0);
+const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindowArgs(s.frames,s.steps).length>0);
+const samplersWithHistory=new Set(['res_multistep','er_sde','dpmpp_2m','dpmpp_2m_sde','dpmpp_3m_sde']);
 function checkpointInfo(file){
   if(!file)return undefined;
   const stat=fs.statSync(file,{throwIfNoEntry:false});
@@ -360,12 +361,20 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(!asset||!['audio','video'].includes(asset.kind))fail('音声に使う動画または音声ファイルを1件選んでください。');
     audio='forced';audioSource=prepared.audio||mediaPath(asset);
   }
-  const windows=(long&&longBackendFor(s)==='tela')||standardWindows(s)?longWindows(s.frames,s.steps):null;
-  const sampler=samplerFor(s),{videoShift,audioShift}=shiftFor(s);
+  const windowArgs=(long&&longBackendFor(s)==='tela')||standardWindows(s)?longWindowArgs(s.frames,s.steps):[];
+  const sampler=samplerFor(s),{videoShift,audioShift}=shiftFor(s),cfg=s.cfg??1;
   if(typeof sampler!=='string'||!sampler.trim()||![videoShift,audioShift].every(n=>Number.isFinite(n)&&n>0))fail('サンプラーとShiftの値を確認してください。');
-  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(windows?.renderFrames??(s.mode==='still'?1:s.frames)),'--seed',String(s.seed),'--vram-budget',vramBudget(s.budget),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
+  if(!Number.isFinite(cfg))fail('CFGを確認してください。');
+  if(windowArgs.length){
+    if(cfg>1)fail('区間の継ぎ目補正を使うにはCFGを1以下にしてください。現在のCFGを使う場合は区間の継ぎ目補正をオフにしてください。');
+    if(s.steps>1&&samplersWithHistory.has(sampler))fail('このサンプラーは複数ステップの区間の継ぎ目補正に対応していません。LCMかEulerを選ぶか、区間の継ぎ目補正をオフにしてください。');
+    if(s.mode==='ref'&&(['codec','pcrg'].includes(s.refTokens)||s.mask)&&refs.some(a=>a.kind==='video'))
+      fail('ガイド動画で区間の継ぎ目補正を使うには、参照トークンを「すべて」にして参照マスクを外してください。現在の参照設定を使う場合は区間の継ぎ目補正をオフにしてください。');
+  }
+  // Tela aligns the final window to the requested length. --last-frame uses that final frame.
+  const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(cfg),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',vramBudget(s.budget),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
   if(audioSource)args.push('--audio',audioSource);
-  if(windows)args.push(...windows.args);
+  args.push(...windowArgs);
   if(long){
     if(!Number.isFinite(selected.adapterStrength??1))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',adapterWeight(library,selected.adapter||dwdAdapter)+':'+(selected.adapterStrength??1)+':fold');
@@ -373,7 +382,6 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
   }
   if(s.attentionPrecision==='fp4')args.push('--quant','attn=fp4');
-  if(!Number.isFinite(s.cfg??1))fail('CFGを確認してください。');
   const loras=(dwd||long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file);
   if(s.mode==='ref'&&s.refTokens==='codec'){
     const referenceLoras=loras.filter(l=>l.method==='ref');
