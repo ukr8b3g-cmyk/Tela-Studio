@@ -14,7 +14,25 @@ const run = promisify(execFile);
 const setupDir = fileURLToPath(new URL('../setup/', import.meta.url));
 const manifest = JSON.parse(fs.readFileSync(path.join(setupDir,'runtime-manifest.json'),'utf8'));
 const modelAssets=JSON.parse(fs.readFileSync(path.join(setupDir,'model-manifest.json'),'utf8'));
-export function availableModels(root){return Object.entries(modelAssets).filter(([,p])=>p.optionalDownload===true).map(([id,p])=>({id,label:p.label,bytes:p.bytes,license:p.license,directory:path.join(root,id),present:isFile(path.join(root,id))}));}
+const downloadAllowed=(id,localIds)=>Object.hasOwn(modelAssets,id)&&(modelAssets[id].optionalDownload===true||localIds.includes(id));
+export function availableModels(root,localIds=[]){
+  return Object.entries(modelAssets).filter(([id])=>downloadAllowed(id,localIds)).map(([id,p])=>{
+    const directory=path.join(root,id), part=directory+'.tela.part';
+    const full=localDownloadStat(root,directory), incomplete=localDownloadStat(root,part);
+    const sidecar=localDownloadStat(root,part+'.json');
+    const blockedPartial=!incomplete&&fs.existsSync(part)||!sidecar&&fs.existsSync(part+'.json');
+    return {id,label:p.label,bytes:p.bytes,license:p.license,directory,present:isFile(directory),
+      removable:full?.size===BigInt(p.bytes),partialBytes:!blockedPartial&&(incomplete||sidecar)?Number(incomplete?.size??0n):null};
+  });
+}
+function localDownloadStat(root,file){
+  const stat=fs.lstatSync(file,{throwIfNoEntry:false,bigint:true});
+  if(!stat?.isFile()||stat.nlink!==1n)return null;
+  const relative=path.relative(fs.realpathSync(root),fs.realpathSync(file));
+  return relative&&!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep)?stat:null;
+}
+const sameFileState=(before,after)=>before&&after&&before.ino===after.ino&&before.dev===after.dev&&
+  before.size===after.size&&before.mtimeNs===after.mtimeNs;
 export function runtimeDir(root, id) {
   return path.join(root,'runtime',id,manifest.packages[id].version);
 }
@@ -64,11 +82,11 @@ async function verified(root,id) {
 }
 
 export class RuntimeSetup {
-  constructor(root) { this.root=root; this.plans=new Map(); this.operations=new Map(); }
+  constructor(root,localModelIds=[]) { this.root=root; this.localModelIds=localModelIds; this.plans=new Map(); this.operations=new Map(); }
   plan(ids,offline='',modelIds=[],modelRoot='',repair=false) {
     if(!Array.isArray(ids)||(!ids.length&&!modelIds.length)||ids.some(id=>typeof id!=='string'||!Object.hasOwn(manifest.packages,id))) throw Error('Invalid runtime selection');
     if(offline&&(!path.isAbsolute(offline)||!fs.statSync(offline,{throwIfNoEntry:false})?.isDirectory())) throw Error('Invalid offline folder');
-    if(!Array.isArray(modelIds)||modelIds.some(id=>typeof id!=='string'||modelAssets[id]?.optionalDownload!==true)||(modelIds.length&&!path.isAbsolute(modelRoot)))throw Error('Invalid model selection');
+    if(!Array.isArray(modelIds)||modelIds.some(id=>typeof id!=='string'||!downloadAllowed(id,this.localModelIds))||(modelIds.length&&!path.isAbsolute(modelRoot)))throw Error('Invalid model selection');
     const required=new Set();
     for(const id of ids) {
       const dep=manifest.packages[id].requires;
@@ -108,6 +126,33 @@ export class RuntimeSetup {
     return op;
   }
   cancel(id) { if(this.active?.id===id)this.controller.abort(); }
+  async removeModelDownload(id,root,kind,canRemoveFull){
+    if(typeof id!=='string'||!downloadAllowed(id,this.localModelIds)||!path.isAbsolute(root)||!['complete','partial'].includes(kind))
+      throw Error('Invalid model download selection');
+    if(this.active)throw Error('Wait for the current setup operation to finish.');
+    const file=path.join(root,id),part=file+'.tela.part';
+    const unlock=await installLock(file);
+    try{
+      if(kind==='complete'){
+        const before=localDownloadStat(root,file),asset=modelAssets[id];
+        if(!before||before.size!==BigInt(asset.bytes)||await digest(file)!==asset.sha256)
+          throw Error('The file does not match the original download.');
+        if(!sameFileState(before,localDownloadStat(root,file)))throw Error('The download changed. Check the folder again.');
+        canRemoveFull();
+        fs.unlinkSync(file);
+        return {removedBytes:Number(before.size)};
+      }
+      const files=[part,part+'.json'];
+      const existing=files.filter(p=>fs.lstatSync(p,{throwIfNoEntry:false}));
+      const stats=existing.map(p=>localDownloadStat(root,p));
+      if(!existing.length||stats.some(stat=>!stat))throw Error('The partial download is missing or linked to another file.');
+      let removedBytes=0;
+      for(const [index,file] of existing.entries()){
+        fs.unlinkSync(file);removedBytes+=Number(stats[index].size);
+      }
+      return {removedBytes};
+    }finally{await unlock();}
+  }
   async install(plan,op,signal) {
     const runtime=path.join(this.root,'runtime');
     await fsp.mkdir(runtime,{recursive:true});

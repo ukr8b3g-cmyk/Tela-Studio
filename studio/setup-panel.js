@@ -110,6 +110,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     weights.ontoggle=()=>{downloadOpen=weights.open;};
     add('summary',t('LoRAを取得','Download LoRAs'),weights);
     const library=add('input','',add('label',t('モデルフォルダー（保存先）','Model folder (destination)'),weights));library.type='text';library.value=state.modelRoot;
+    button(weights,t('このフォルダーを確認','Check This Folder'),async()=>{targetRoot=library.value.trim()||modelRoot;await draw();});
     const selected=[];
     const size=bytes=>(bytes/1e9).toLocaleString(locale()==='ja'?'ja-JP':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' GB';
     for(const item of state.models.filter(entry=>entry.id.startsWith('loras/'))){
@@ -125,6 +126,44 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     const total=add('output','',weights);
     const reviewWeights=button(weights,t('取得内容を確認','Review downloads'),async()=>review([],selected.filter(x=>x.input.checked).map(x=>x.item.id)));
     const confirmBox=add('div','',box);
+    const downloads=state.models.filter(item=>item.removable||item.partialBytes!==null);
+    if(downloads.length){
+      const management=add('details','',weights);
+      management.open=downloadOpen;
+      add('summary',t('取得ファイルの管理','Manage Downloads'),management);
+      for(const item of downloads){
+        const row=add('div',item.label,management);
+        function offer(kind,text,bytes){
+          const control=button(row,text+' · '+size(bytes),async()=>{
+            const file=item.directory+(kind==='partial'?'.tela.part':'');
+            const message=kind==='partial'
+              ?t('途中まで取得したファイルと再開情報を削除しますか？','Delete the partial file and its resume information?')
+              :t('保存済みのモデルファイルを削除しますか？','Delete the saved model file?');
+            if(!confirm(message+'\n'+file))return;
+            control.disabled=true;
+            status.textContent=t('削除対象を確認中…','Checking the file…');
+            try{
+              const result=await api('/api/setup/remove-download',{id:item.id,modelRoot:state.modelRoot,kind});
+              await onWeightsInstalled?.(state.modelRoot);
+              status.textContent=t('削除しました','Deleted')+' · '+size(result.removedBytes);
+              await draw();
+            }catch(error){
+              const translated={
+                'Wait for the current setup operation to finish.':t('取得が完了または中止してから削除してください。','Wait for the current setup operation to finish.'),
+                'The file does not match the original download.':t('配布元のファイルと一致しないため削除できません。','The file does not match the original download.'),
+                'The download changed. Check the folder again.':t('ファイルが変更されました。フォルダーを再確認してください。','The download changed. Check the folder again.'),
+                'The partial download is missing or linked to another file.':t('途中ファイルが見つからないか、リンクされています。','The partial download is missing or linked to another file.'),
+                '生成キューが空になってから保存済みファイルを削除してください。':t('生成キューが空になってから保存済みファイルを削除してください。','Wait until the generation queue is empty before deleting the saved file.')
+              };
+              throw Error(translated[error.message]||error.message);
+            }finally{control.disabled=false;}
+          });
+          control.title=item.directory+(kind==='partial'?'.tela.part':'');
+        }
+        if(item.removable)offer('complete',t('保存済みを削除…','Delete Saved File…'),item.bytes);
+        if(item.partialBytes!==null)offer('partial',t('途中ファイルを削除…','Delete Partial Download…'),item.partialBytes);
+      }
+    }
     let reviewVersion=0;
     function updateTotal(){
       reviewVersion++;

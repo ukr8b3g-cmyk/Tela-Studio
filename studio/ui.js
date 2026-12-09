@@ -6,9 +6,9 @@ import {createTimeline} from './timeline.js';
 import {createHistoryComparison} from './video-comparison.js';
 import {editHistory,projectFiles} from './editor.js';
 import {dimensions,sourceVideoFrame,outputCanvas,videoGrid,videoAspectSource,videoGeometry,usesSteppe,steppeMultiplier,steppeModelId} from './resolution.js';
-import {dwdSchedule,dwdNativeModel,dwdAdapter} from './dwd.js';
-import {longSchedule,longModel} from './continuation.js';
-import {presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,singularityW4A8,presets,presetValues,flPikaSchedule,refPikaSchedule} from './presets.js';
+import {dwdSchedule,dwdCheckpoint,dwdAdapterFor,dwdNativeModel} from './dwd.js';
+import {longSchedule} from './continuation.js';
+import {presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,singularityW4A8,presets,presetValues,flPikaSchedule,refPikaSchedule,generationPresets,samplerOptions,sigmaKnots,endpointImage} from './presets.js';
 import {migrateX2Shot,x2Grid,x2Schedule,x2Weights,x2AttentionLabels} from './x2.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
@@ -206,12 +206,14 @@ function assign(s,role,ids){
 function drawSlots(){
   const s=active(),box=$('slots');box.className='slots';box.replaceChildren();
   const roles=s.mode==='fl'?[['first',tr('開始画像')],['last',tr('終了画像')],['refs',tr('参照素材を追加')]]:[['refs',s.mode==='still'?tr('参照画像'):tr('参照素材')]];
+  if(s.mode==='ref'&&endpointImage(s,'first'))roles.unshift(['first',tr('開始画像')]);
+  const names=referenceLabels(s);
   for(const [key,title] of roles){
     const slot=el('div','slot');slot.dataset.role=key;slot.append(el('strong','',title));
-    const rows=el('div','items');let pic=0,vid=0;
+    const rows=el('div','items');
     const ids=key==='refs'?s.refs.filter(id=>s.mode!=='still'||assets.get(id)?.kind==='image'):(s[key]?[s[key]]:[]);
     for(const id of ids){
-      const a=assets.get(id),row=el('div'),n=el('span','',(key==='refs'?(a?.kind==='video'?'〈Video '+(++vid)+'〉':a?.kind==='image'?'〈Picture '+(++pic)+'〉':''):'')+(a?.name||tr('素材が見つかりません')));
+      const a=assets.get(id),row=el('div'),n=el('span','',[key==='refs'?names.get(id):'',a?.name||tr('素材が見つかりません')].filter(Boolean).join(' · '));
       n.title=n.textContent;if(a?.kind==='image'){const thumb=el('img','slotThumb');thumb.src='/media/'+id;thumb.alt='';row.append(thumb);}row.append(n,button('×',()=>{if(key==='refs')s.refs=s.refs.filter(x=>x!==id);else s[key]='';resolveAutoMode(s);persist();drawEditor();if(s.followRatio)guarded(()=>followAspect(s))();previewShot();},title+tr('から外す')));rows.append(row);
     }
     const kind=assets.get(assetId)?.kind,compatible=kind==='image'||key==='refs'&&s.mode!=='still'&&['video','audio'].includes(kind);
@@ -219,6 +221,33 @@ function drawSlots(){
     bindDrop(slot,async dt=>assign(s,key,await droppedAssets(dt)),({kind,count})=>((kind==='image'||kind==='file')&&(key==='refs'||count<=1)||key==='refs'&&s.mode!=='still'&&['video','audio','mixed'].includes(kind))?title+tr('に配置'):'');box.append(slot);
   }
   aspectChoices();drawAdvanced();
+}
+const guideAudio=new Map();
+function referenceLabels(shot){
+  const result=new Map();
+  const listed=shot.refs.filter(id=>assets.has(id));
+  const videos=listed.filter(id=>assets.get(id).kind==='video');
+  const missing=videos.filter(id=>!guideAudio.has(id));
+  if(missing.length){
+    for(const id of missing)guideAudio.set(id,null);
+    void api('/api/guide-audio',{ids:missing}).then(data=>{
+      for(const id of missing)guideAudio.set(id,data[id]===true);
+      if(active()===shot)drawSlots();
+    }).catch(()=>{});
+  }
+  const ready=videos.every(id=>guideAudio.get(id)!==null);
+  let video=0,audio=0,picture=0;
+  for(const id of videos){
+    result.set(id,'<Video '+(++video)+'>'+(ready&&guideAudio.get(id)?' / <Audio '+(++audio)+'>':''));
+  }
+  for(const id of listed){
+    if(assets.get(id).kind==='image')result.set(id,'<Picture '+(++picture)+'>');
+    else if(assets.get(id).kind==='audio'&&ready){
+      if(shot.audio==='external'&&shot.sound===id)result.set(id,tr('出力音声'));
+      else result.set(id,'<Audio '+(++audio)+'>');
+    }
+  }
+  return result;
 }
 function moveShot(id,to){
   const a=project.shots,from=a.findIndex(s=>s.id===id);if(from<0||to<0||to>=a.length)return;
@@ -245,6 +274,11 @@ function drawTimeline(){
   const duration=a.reduce((n,x)=>n+(x.mode==='still'?0:(takes.get(x.adopted)?.frames??x.frames)/24),0);
   $('total').textContent=shotCount(a.length)+' · '+tr('動画 ')+duration.toFixed(2)+tr(' 秒');$('summary').textContent=shotCount(a.length);$('position').textContent=(idx+1)+' / '+a.length;
   $('left').disabled=idx===0;$('right').disabled=idx===a.length-1;$('remove').disabled=a.length===1;
+  $('editPins').textContent=tr('キーフレーム');$('editPins').disabled=s.mode==='still';
+  $('editPins').title=tr('再生ヘッドの位置に画像を追加します。');
+  $('continueShot').textContent=tr('前ショットから続ける');$('continueShot').disabled=s.mode==='still'||idx===0;
+  $('continueShot').title=tr('前の動画の最終フレームを開始画像に使います。');
+  $('bakeRefMod').textContent=tr('RefModを作成');
   for(const [i,x] of a.entries()){
     const b=button('',()=>{timeline.startOf(x.id);project.active=x.id;persist();drawEditor();previewShot();});b.className='shot';b.dataset.id=x.id;b.classList.toggle('active',s===x);b.draggable=true;
     const take=takes.get(x.adopted);
@@ -339,7 +373,7 @@ function modelOptions(select,names,value,empty,sizes){
 function showModel(){
   const s=active(),external=s.schedule===x2Schedule;
   $('telaModelFields').hidden=false;
-  const file=external?(presetValues(s).weights?.model??(s.schedule===dwdSchedule?dwdNativeModel:s.schedule===longSchedule?longModel:x2Weights.model)):s.model;
+  const file=external?(presetValues(s).weights?.model??x2Weights.model):s.schedule===dwdSchedule?dwdCheckpoint(s):s.model;
   const bytes=catalogs.get(s.engineConfig.modelRoot)?.sizes?.diffusion_models?.[file]??pickedSizes.get(file);
   $('modelBrief').textContent=file?weightLabel(file,bytes):tr('モデルを選択');
   $('modelBrief').title=file||'';
@@ -355,7 +389,7 @@ async function mediaSize(a){
   if(!size.every(n=>n>0))throw Error(tr('素材の寸法が不明です。'));
   dimensionsCache.set(a.id,size);return size;
 }
-function assigned(s){return (s.mode==='fl'?[s.first,s.last]:s.refs).filter(id=>assets.has(id)&&(s.mode!=='still'||assets.get(id).kind==='image'));}
+function assigned(s){return [...new Set([endpointImage(s,'first'),endpointImage(s,'last'),...(s.mode==='fl'?[]:s.refs)])].filter(id=>assets.has(id)&&(s.mode!=='still'||assets.get(id).kind==='image'));}
 function aspectChoices(){
   const select=$('aspectSource'),previous=select.value,s=active();
   const choices=[...new Set([...assigned(s),s.ratioAsset,s.aspect?.id,assetId,...assets.keys()].filter(id=>assets.has(id)&&!project.hiddenMedia.includes(id)&&assets.get(id).kind!=='audio'))];
@@ -423,6 +457,7 @@ function drawProgress(){
   const stage=j.observed;
   $('phaseName').textContent=runName(j)+'　'+(j.mode==='sequence'?tr('動画を連結中'):tr(j.live?.label)||(stage?.phase>1?tr(stage.label):tr(j.backendStage))||tr(stage?.label)||tr('モデル読込'));
   if(stage?.continuum){const c=stage.continuum,steps=c.total||j.steps;bar.max=c.chunks*steps;bar.value=((c.chunk-1)*steps)+(c.assembled?steps:c.current);$('phaseName').textContent=runName(j)+'　'+(locale()==='ja'?'チャンク ':'Chunk ')+c.chunk+'/'+c.chunks+' · '+(c.assembled?tr('出力仕上げ'):c.current+' / '+steps);}
+  else if(Number.isFinite(j.apiProgress?.percent)){bar.max=100;bar.value=j.apiProgress.percent;bar.title=tr('Telaの進捗');$('phaseName').textContent+='　'+j.apiProgress.percent+'%';}
   else if(j.live){bar.max=j.live.total;bar.value=j.live.current;bar.title=tr('Telaの実ステップ');$('phaseName').textContent+='　'+j.live.current+' / '+j.live.total;}
   else if(stage?.phase>1){bar.max=stage.phases;bar.value=stage.phase-1;bar.title=tr('完了した工程数（全')+stage.phases+tr('工程）');}
   else{bar.removeAttribute('value');bar.title=tr('処理中');}
@@ -492,11 +527,15 @@ async function takeDetails(j){
     }else{
     const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,long=s.schedule===longSchedule;
     line(box,tr('モデルフォルダー'),s.engineConfig?.modelRoot);savedCheckpoint(box,tr('指定モデル'),dwd||x2||long?d.model:s.model,d.checkpointFile);
-    if(!dwd&&!x2&&!long){for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));}
+    if(!x2&&!long){for(const l of s.extraLoras||[])line(box,tr('追加LoRA'),l.file+' × '+l.strength+' ('+tr(l.method)+')');line(box,tr('指定LoRA'),s.lora?s.lora+' × '+(s.strength??1)+' ('+(s.method||'branch')+')':tr('なし'));}
     if(x2||long)line(box,tr('pi-H3アダプター'),d.lora+' × '+(presetValues(s).weights?.adapterStrength??1));
     for(const [label,entry,choice] of componentRows(d))componentLine(box,label,entry,choice,!!s.engineConfig);
     if(dwd&&d.componentHistory?.['dwd-adapter']?.status==='decoded')line(box,tr('動画デコード'),'DWD 1.5');
     if(j.live)line(box,tr('実ステップ'),j.live.current+' / '+j.live.total);
+    if(j.apiProgress)line(box,tr('Telaの進捗'),[Number.isFinite(j.apiProgress.percent)?j.apiProgress.percent+'%':'',Number.isFinite(j.apiProgress.elapsed)?j.apiProgress.elapsed.toFixed(2)+tr(' 秒'):''].filter(Boolean).join(' · '));
+    if(s.keyframes?.length)line(box,tr('中間キーフレーム'),s.keyframes.map(pin=>pin.frame+' · '+(assets.get(pin.id)?.name||pin.id)).join('\n'));
+    for(const mod of s.refmods||[])line(box,'RefMod',mod.file+' × '+(mod.strength??1)+' · '+(mod.copies??1));
+    if(s.edit)line(box,s.edit.facefix?'FaceFix':tr('部分再生成'),(assets.get(s.edit.mask)?.name||s.edit.mask)+' · '+s.edit.denoise);
     line(box,tr('ロード確認 · モデル'),d.observed?.model);line(box,tr('ロード確認 · LoRA'),d.observed?.lora||(j.live?tr('実ステップ表示ではCLIの個別ロードログが省略されます。'):tr('記録なし')));
     if(!d.componentHistory?.['video-vae-decode']?.file&&d.observed?.vae)line(box,tr('デコードVAE'),d.observed.vae);
     if(s.mode==='ref'){
@@ -526,7 +565,8 @@ async function takeDetails(j){
       else if(a.evidence==='fallback')used=tr('Denseへの切替あり（Sparkの併用は未確認）');
       line(box,tr('実行時のAttention'),used);
       if(a.sparkSteps!==undefined)line(box,tr('Attentionの実行ステップ'),'Dense '+a.denseSteps+' / Spark '+a.sparkSteps);
-      line(box,tr('指定したAttention'),(a.sparkRequested?tr('Spark自動'):tr('Denseを指定'))+' · '+(a.precision==='fp4'?'FP4':tr('精度は自動')));
+      const requestedPrecision={fp4:'FP4',int8:'Dense INT8'}[a.precision]||tr('精度は自動');
+      line(box,tr('指定したAttention'),(a.sparkRequested?tr('Spark自動'):tr('Denseを指定'))+' · '+requestedPrecision);
     }
     const sampler=d.args?.indexOf('--sampler');
     if(sampler>=0)line(box,tr('サンプラー'),samplerLabel(d.args[sampler+1]));
@@ -573,6 +613,7 @@ async function takeDetails(j){
   if(j.mode!=='sequence'&&belongs(j,active())){
     box.append(button(tr('この設定を復元'),()=>{const target=active();const {id,projectId,adopted,modeChoices,...fields}=migrateX2Shot(s);
       if(target.mode!==s.mode)delete target.adopted;
+      for(const key of ['keyframes','windows','windowPrompt','refWindows','refmods','customSigmas','performance','edit','firstForRef'])delete target[key];
       for(const key of ['requestedSeconds','chunked','manualWeights','extraLoras','method','mask','sound','audioPreset','speechClarity','refTokens','codecLora','refMegapixels','ratioAsset','shelfRatio','ratioPreset','megapixels','negative','sampler','schedule','videoShift','audioShift','presetSettings','x2Attention','upscale','steppeScale','cfg','crf','engineConfig','customTitle','copyCount'])delete target[key];Object.assign(target,{strength:1,autoImageSize:false,followRatio:false,aspect:null},fields);target.schedule=scheduleFor(target);target.engineConfig=libraryFor(target,true);Object.assign(target,relocateModelLibrary(target,cfg.preferences.retiredModelRoots,cfg.paths.defaultModels));if(d.seed!==undefined)target.seed=d.seed;
       if(target.schedule===longSchedule&&!target.presetSettings?.longBackend)target.presetSettings={...target.presetSettings,longBackend:'tela'};
       persist();drawEditor();$('takeDialog').close();notice(tr('ショットの生成設定を復元しました。'));}));
@@ -607,7 +648,8 @@ function drawHistory(){
       if(available){const img=el('img');img.alt=runName(j);img.loading='lazy';img.src='/jobs/'+j.id+'/thumbnail';picture.append(img);}else picture.textContent=states()[j.state];
       card.append(picture);
     }
-    const status=j.outputAvailable===false?tr('出力ファイルなし'):available?tr('保存済み'):states()[j.state];
+    const status=j.outputAvailable===false?tr('出力ファイルなし'):available?tr('保存済み'):states()[j.state]+
+      (j.state==='running'&&Number.isFinite(j.apiProgress?.percent)?' · '+j.apiProgress.percent+'%':'');
     card.append(el('strong','',runName(j)),el('small','',new Date(j.created).toLocaleString(locale())+' · '+status));
     const duration=generationTime(j);
     if(duration){
@@ -620,16 +662,20 @@ function drawHistory(){
       controls.append(button(used?tr('使用を解除'):tr('ショットで使用'),()=>{if(used)delete s.adopted;else s.adopted=j.id;persist();drawEditor();previewShot();}));if(used)card.classList.add('used');}
     if(j.state==='done'&&j.mode!=='sequence')controls.append(button(tr('再生成'),guarded(event=>regenerateTake(j,event.currentTarget)),tr('この履歴の設定とシードでキューに追加')));
     if(available){
+      if(j.mode!=='sequence')controls.append(button(tr('部分再生成'),guarded(()=>openPartialEdit(j)),tr('マスクで指定した箇所を再生成します。')));
       const a=el('a','',tr('ダウンロード'));a.href='/jobs/'+j.id+'/result';a.download=runName(j)+(j.mode==='still'?'.png':'.mp4');controls.append(a);
     }else if(['running','waiting'].includes(j.state))controls.append(button(tr('中止'),guarded(async()=>{await api('/jobs/'+j.id+'/cancel',{});await refresh();})));
     controls.append(button(tr('詳細'),guarded(()=>takeDetails(j))));card.append(controls);historyComparison.add(j,card);box.append(card);
   }
   historyComparison.sync();
 }
-function uses(s,id){return [s.first,s.last,s.sound,s.mask,...s.refs].includes(id);}
+function uses(s,id){return [s.first,s.last,s.sound,s.mask,s.edit?.mask,...s.refs,...(s.keyframes||[]).map(pin=>pin.id)].includes(id);}
 function clearAsset(id){
   for(const s of project.shots){
     if(s.sound===id)s.sound='';if(s.mask===id)s.mask='';if(s.first===id)s.first='';if(s.last===id)s.last='';s.refs=s.refs.filter(x=>x!==id);resolveAutoMode(s);
+    if(s.keyframes)s.keyframes=s.keyframes.filter(pin=>pin.id!==id);
+    if(s.refWindows)delete s.refWindows[id];
+    if(s.edit?.mask===id)delete s.edit;
     if(s.aspect?.id===id)delete s.aspect;if(s.ratioAsset===id)delete s.ratioAsset;
   }
   if(assetId===id)assetId=null;
@@ -652,9 +698,22 @@ function openMedia(only){
     })));block.append(controls);box.append(block);
   }
   if(!box.children.length)box.append(el('p','',tr('素材はありません。')));
+  if(!only){
+    const shot=active(),files=catalogs.get(shot.engineConfig.modelRoot)?.refmods||[];
+    if(files.length){
+      const group=el('details');group.append(el('summary','','RefMod'));
+      for(const file of files){
+        const row=el('div','section'),name=el('span','',file.replace(/\.safetensors$/i,''));
+        row.append(name,button(tr('ショットに追加'),()=>{
+          (shot.refmods??=[]).push({file,strength:1,copies:1});persist();drawNativeSettings(shot);
+        },tr('ショットにRefModを追加します。')));group.append(row);
+      }
+      box.append(group);
+    }
+  }
   if(!$('mediaDialog').open)$('mediaDialog').showModal();
 }
-const componentLabels=()=>({'text-encoder':tr('テキストエンコーダー'),videoVae:tr('動画VAE'),'image-vae':tr('画像VAE'),'audio-vae':tr('音声VAE')});
+const componentLabels=()=>({'dwd-adapter':tr('DWDアダプター'),'text-encoder':tr('テキストエンコーダー'),videoVae:tr('動画VAE'),'image-vae':tr('画像VAE'),'audio-vae':tr('音声VAE')});
 
 function componentRows(d){
   const {shot:s,componentHistory:record={}}=d,chosen=s.engineConfig?.components||{};
@@ -671,7 +730,7 @@ function componentRows(d){
   });
 }
 const catalogs=new Map(),pendingScans=new Map();
-const emptyCatalog={diffusion_models:[],loras:[],text_encoders:[],vae:[],adapters:[]};
+const emptyCatalog={diffusion_models:[],loras:[],text_encoders:[],vae:[],adapters:[],refmods:[]};
 function scanLibrary(root){
   if(!pendingScans.has(root)){
     const request=api('/api/scan',{folder:root}).then(groups=>{catalogs.set(root,groups);return groups;}).finally(()=>pendingScans.delete(root));
@@ -685,7 +744,7 @@ function standardModels(groups,preset){
   return variants.filter(Boolean).map(name=>groups.diffusion_models.find(file=>baseName(file).toLowerCase()===baseName(name).toLowerCase())).filter(Boolean);
 }
 function needsDefaultModel(shot){
-  if(shot.mode==='still'||pausedPreset(shot))return false;
+  if(shot.mode==='still'||shot.schedule===dwdSchedule||pausedPreset(shot))return false;
   const preset=presets[shot.mode==='ref'?refPikaSchedule:flPikaSchedule];
   // Earlier builds saved an absent INT4 recommendation as if it were a selected file.
   return !shot.model||(!shot.manualWeights&&(
@@ -715,6 +774,12 @@ function showComponentFile(select){
 }
 function loraRows(s){
   return [...(s.lora?[{file:s.lora,strength:s.strength??1,method:s.method||'branch'}]:[]),...(s.extraLoras||[])];
+}
+function matchingWeight(file,names){
+  return names.find(name=>baseName(name).toLowerCase()===baseName(file).toLowerCase());
+}
+function dwdFiles(groups){
+  return [...new Set([...groups.adapters,...groups.loras.filter(file=>/dwd/i.test(baseName(file)))])];
 }
 function writeLoraRows(s,rows){
   s.manualWeights=true;
@@ -856,11 +921,21 @@ function drawWeights(s){
   if(!catalogs.has(root))scanLibrary(root).then(()=>{
     if(active().engineConfig.modelRoot===root){drawWeights(active());drawAdvanced();}
   }).catch(e=>{if(active().engineConfig.modelRoot===root)notice(e.message,true);});
-  modelOptions($('model'),groups.diffusion_models,s.model,undefined,groups.sizes?.diffusion_models);
+  modelOptions($('model'),groups.diffusion_models,s.schedule===dwdSchedule?dwdCheckpoint(s):s.model,undefined,groups.sizes?.diffusion_models);
   drawLoras(s);
   const components=s.engineConfig.components||{};
   for(const key of Object.keys(componentLabels())){
     const role=key==='videoVae'?'video-vae':key;
+    if(key==='dwd-adapter'){
+      const select=$('comp-dwd-adapter');
+      const visible=usesComponent(s,key);
+      select.closest('label').hidden=!visible;
+      if(visible){
+        modelOptions(select,dwdFiles(groups),dwdAdapterFor(s),undefined,{...groups.sizes?.loras,...groups.sizes?.adapters});
+        showComponentFile(select);
+      }
+      continue;
+    }
     const group=key==='text-encoder'?'text_encoders':'vae';
     const select=$('comp-'+role);
     const legacyWeight=[dwdSchedule,longSchedule].includes(s.schedule)?s.presetSettings?.weights?.[presetComponentFields[role]]:null;
@@ -949,13 +1024,69 @@ function showLibrarySettings(p){
 function collectLibrarySettings(p){
   const minutes=$('idleMinutes').valueAsNumber;if(!Number.isSafeInteger(minutes)||minutes<0)throw Error(tr('待機時間は0以上の整数で指定してください。'));p.idleMinutes=minutes;p.backend=$('backend').value;p.exportDir=$('exportDir').value.trim();p.outputMode=$('outputMode').value;p.outputSubfolder=$('outputSubfolder').value.trim();p.autosave=$('autoDraft').checked;p.progress=$('progressMode').value;p.language=$('language').value;
 }
-const samplerOptions=[['lcm','LCM'],['euler','Euler']];
-const samplerLabel=value=>value==='piflow'?'pi-Flow':samplerOptions.find(([key])=>key===value)?.[1]||value;
+const samplerLabel=value=>samplerOptions.find(([key])=>key===value)?.[1]||value;
 const isPikaSchedule=schedule=>schedule===flPikaSchedule||schedule===refPikaSchedule;
 function scheduleLabel(schedule){
   if(schedule==='engine')return tr('ステップ数・Shiftから計算');
   if(isPikaSchedule(schedule))return tr('Pika H3 Flex（6ステップ）');
   return tr(presetValues({schedule}).label||'保存済みのスケジュール');
+}
+function presetLora(shot,preset){
+  const files=[...loraRows(shot).map(row=>row.file),...(catalogs.get(shot.engineConfig.modelRoot)?.loras||[])];
+  return [preset.lora,...(preset.alternatives||[])].map(file=>matchingWeight(file,files)).find(Boolean);
+}
+function recipeEntries(){
+  return [...Object.entries(generationPresets),
+    ...(cfg.localGenerationPresets||[]).map((preset,index)=>['local-'+index,preset])];
+}
+function selectedRecipe(shot,id){
+  const recipe=recipeEntries().find(([key])=>key===id)?.[1];
+  if(!recipe)return;
+  const groups=catalogs.get(shot.engineConfig.modelRoot)||emptyCatalog;
+  if(recipe.checkpoint){
+    const names=[...groups.diffusion_models,...(isAbsoluteFile(shot.model)?[shot.model]:[])];
+    return {...recipe,model:matchingWeight(recipe.checkpoint,names)};
+  }
+  const flInt8=matchingWeight(dwdNativeModel,groups.diffusion_models);
+  const flModel=standardModels(groups,presets[flPikaSchedule])[0]||flInt8;
+  const refModel=standardModels(groups,presets[refPikaSchedule])[0];
+  if(recipe.base==='auto'){
+    const schedule=shot.mode==='ref'||!flModel&&refModel?refPikaSchedule:flPikaSchedule;
+    return {...recipe,model:(schedule===refPikaSchedule?refModel:flModel)||shot.model,
+      lora:presets[schedule].lora,method:'branch',settings:{...recipe.settings,schedule}};
+  }
+  const matched=recipe.base==='ref'?refModel:recipe.base==='fl'?flInt8||flModel:undefined;
+  return {...recipe,model:matched||shot.model};
+}
+function drawGenerationPreset(shot){
+  const select=$('generationPreset'),action=$('applyGenerationPreset');
+  const choice=select.dataset.shotId===shot.id?select.value:'';
+  select.dataset.shotId=shot.id;
+  $('generationPresetRow').hidden=shot.mode==='still';
+  select.replaceChildren();
+  opt(select,'',tr('プリセットを選択'));
+  for(const [id,preset] of recipeEntries()){
+    const label=locale()==='en'&&preset.labelEn?preset.labelEn:tr(preset.label);
+    opt(select,id,id.startsWith('local-')?label+' · '+tr('ローカル'):label);
+  }
+  select.value=choice;
+  const preset=selectedRecipe(shot,choice);
+  const groups=catalogs.get(shot.engineConfig.modelRoot)||emptyCatalog;
+  const needsAdapter=preset?.adapter&&!matchingWeight(preset.adapter,dwdFiles(groups));
+  const lora=preset?.lora&&presetLora(shot,preset);
+  const needsLora=preset?.lora&&!lora;
+  const missingCheckpoint=preset?.checkpoint&&!preset.model;
+  action.textContent=tr(needsAdapter&&!missingCheckpoint?'アダプターを取得…':needsLora?'LoRAを取得…':'適用');
+  action.disabled=!preset;
+  const help=tr('生成に使う設定の組み合わせを選びます。適用後も個別に変更できます。');
+  const notes=preset?[
+    locale()==='en'&&preset.helpEn?preset.helpEn:tr(preset.help||help),
+    [tr('モデル'),preset.model||preset.checkpoint||tr('未選択')].join(' · '),
+    ...[lora||preset.lora,preset.adapter].filter(Boolean).map(file=>tr(file===preset.adapter?'DWDアダプター':'LoRA')+' · '+file),
+  ]:[help];
+  select.title=notes.join('\n');
+  action.title=[needsAdapter&&!missingCheckpoint?tr('容量と保存先を確認してから、DWDアダプターをダウンロードできます。'):
+    needsLora?tr('容量と保存先を確認してから、専用LoRAをダウンロードできます。'):'',...notes].filter(Boolean).join('\n');
 }
 function drawSamplerSettings(s){
   const schedule=scheduleFor(s),sampler=samplerFor(s);
@@ -964,14 +1095,16 @@ function drawSamplerSettings(s){
   for(const [value,label] of samplerOptions)opt(samplerSelect,value,label);
   if(!samplerOptions.some(([value])=>value===sampler))opt(samplerSelect,sampler,samplerLabel(sampler));
   samplerSelect.value=sampler;
-  const schedules=['engine'];
-  if(s.mode!=='still')schedules.push(s.mode==='ref'?refPikaSchedule:flPikaSchedule);
+  const schedules=['engine','custom'];
+  if(s.mode!=='still')schedules.push(s.mode==='ref'?refPikaSchedule:flPikaSchedule,'beta57','turbo8');
   for(const id of new Set([...schedules,schedule]))opt(scheduleSelect,id,scheduleLabel(id));
   scheduleSelect.value=schedule;
   const fixed=fixedScheduleSteps(schedule);
-  $('steps').readOnly=!!fixed;
+  $('steps').readOnly=!!fixed||schedule==='custom';
+  $('sigmaField').hidden=schedule!=='custom';
+  $('customSigmas').value=s.customSigmas||'';
   $('steps').value=s.steps;
-  $('steps').title=fixed?tr('回数を変えるには、スケジューラーで「ステップ数・Shiftから計算」を選びます。'):tr('ノイズを除く反復回数です。');
+  $('steps').title=schedule==='custom'?tr('ステップ数はsigma列から計算します。'):fixed?tr('回数を変えるには、スケジューラーで「ステップ数・Shiftから計算」を選びます。'):tr('ノイズを除く反復回数です。');
   $('generationBrief').textContent=samplerLabel(sampler)+' · '+(isPikaSchedule(schedule)?scheduleLabel(schedule):s.steps+tr('ステップ'));
   const box=$('presetParameters');
   box.hidden=s.mode==='still'||pausedPreset(s);if(box.hidden)return;
@@ -1026,8 +1159,10 @@ function drawAdvanced(){
   $('videoQuality').hidden=s.mode==='still';
   $('crfLabel').textContent=tr('動画品質（CRF）');
   $('crf').title=tr('数値が小さいほど、MP4の圧縮劣化が少なくファイルが大きくなります。');
+  drawGenerationPreset(s);
   drawSamplerSettings(s);
   drawAudioSettings(s);
+  drawNativeSettings(s);
   const mask=$('mask');mask.replaceChildren();opt(mask,'',tr('なし'));
   for(const a of assets.values())if(['image','video'].includes(a.kind)&&!project.hiddenMedia.includes(a.id))opt(mask,a.id,a.name);
   mask.value=s.mask||'';
@@ -1062,11 +1197,169 @@ function drawAdvanced(){
       if(active()===s&&s.refTokens==='codec')status.textContent=tr('未確認');
     });
   }
-  if(s.mode==='ref'||s.mode==='still')for(const id of s.refs){const a=assets.get(id);if(a?.kind!=='image')continue;
-    const label=el('label','',tr('参照画像の解像度（MP） · ')+a.name),input=el('input');input.type='number';input.min='.01';input.step='.01';input.placeholder=tr('自動');input.value=s.refMegapixels?.[id]??'';
-    input.onchange=()=>{s.refMegapixels??={};if(input.value)s.refMegapixels[id]=input.valueAsNumber;else delete s.refMegapixels[id];persist();};label.append(input);$('refSizes').append(label);
+  if(s.mode==='ref'||s.mode==='still')for(const id of s.refs){const a=assets.get(id);if(!a||!['image','video'].includes(a.kind))continue;
+    const row=el('div','two');
+    const label=el('label','',tr(a.kind==='image'?'参照画像の解像度（MP） · ':'ガイド動画の解像度（MP） · ')+a.name),input=el('input');input.type='number';input.min='.01';input.step='any';input.placeholder=tr('自動');input.value=s.refMegapixels?.[id]??'';
+    input.onchange=()=>{s.refMegapixels??={};if(input.value)s.refMegapixels[id]=input.valueAsNumber;else delete s.refMegapixels[id];persist();};label.append(input);row.append(label);
+    if(s.chunked&&s.mode==='ref'){
+      const scope=el('label','',tr('参照区間（0始まり）')), field=el('input');
+      field.title=tr('例 0,2-4。空欄では全区間に適用します。');field.value=s.refWindows?.[id]||'';
+      field.onchange=()=>{s.refWindows??={};s.refWindows[id]=field.value.trim().replace(/\s+/g,'');persist();};
+      scope.append(field);row.append(scope);
+    }
+    $('refSizes').append(row);
   }
 
+}
+const performanceFields=['refCache','stepCache','stepCacheThreshold','cudaGraph','gpuLimit','ramBudget'];
+const windowFields={windowFrames:'frames',windowOverlap:'overlap',windowBlend:'blend'};
+function drawNativeSettings(shot){
+  $('windowSettings').hidden=shot.mode==='still';
+  for(const [field,key] of Object.entries(windowFields)){
+    const input=$(field),value=shot.windows?.[key]??'';
+    if(input.tagName==='SELECT'&&![...input.options].some(option=>option.value===value))opt(input,value,value);
+    input.value=value;
+  }
+  $('windowPrompt').value=shot.windowPrompt||'';
+  for(const field of performanceFields)$(field).value=shot.performance?.[field]??'';
+  const files=catalogs.get(shot.engineConfig.modelRoot)?.refmods||[];
+  const rows=$('refmodRows');rows.replaceChildren();
+  $('addRefMod').disabled=!files.length;
+  $('addRefMod').title=tr(files.length?'ショットにRefModを追加します。':'素材棚の「RefModを作成」で登録します。');
+  for(const item of shot.refmods||[]){
+    const row=el('div','refmodRow'),file=el('select');
+    opt(file,'',tr('RefModを選択'));
+    for(const name of new Set([...files,item.file].filter(Boolean)))opt(file,name,name.replace(/\.safetensors$/i,''));
+    file.value=item.file;file.setAttribute('aria-label','RefMod');file.title=item.file;
+    file.onchange=()=>{item.file=file.value;persist();file.title=item.file;};
+    function numeric(key,caption,min,max,step){
+      const label=el('label','',tr(caption)),input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;
+      input.value=item[key]??1;
+      input.onchange=()=>{if(input.value&&input.checkValidity()){item[key]=input.valueAsNumber;persist();}else input.value=item[key]??1;};
+      label.append(input);return label;
+    }
+    row.append(file,numeric('strength','強度',0,1,'any'),numeric('copies','複製数',1,10,1),button('×',()=>{
+      shot.refmods=shot.refmods.filter(entry=>entry!==item);persist();drawNativeSettings(shot);
+    },tr('RefModを外す')));
+    rows.append(row);
+  }
+}
+function fillAssetChoices(select,filter,value='',single=true){
+  select.replaceChildren();
+  if(single)opt(select,'',tr('素材を選択'));
+  for(const a of assets.values())if(!project.hiddenMedia.includes(a.id)&&filter(a))opt(select,a.id,a.name);
+  if(value)select.value=value;
+}
+function openPins(){
+  const shot=active(),dialog=$('pinDialog');
+  timeline.pause();
+  $('pinFrame').max=shot.frames-1;
+  $('pinFrame').value=Math.min(shot.frames-1,timeline.frameAtHead(shot.id));
+  fillAssetChoices($('pinAsset'),a=>a.kind==='image',assetId);
+  drawPins(shot);
+  dialog.showModal();
+}
+function drawPins(shot){
+  const rows=$('pinRows');rows.replaceChildren();
+  for(const pin of shot.keyframes||[]){
+    const row=el('div','section');
+    const name=assets.get(pin.id)?.name||tr('素材が見つかりません');
+    row.append(el('span','',pin.frame+' f · '+name),button('×',()=>{
+      shot.keyframes=shot.keyframes.filter(item=>item!==pin);persist();drawTimeline();drawPins(shot);
+    },tr('キーフレームを外す')));
+    rows.append(row);
+  }
+}
+async function continuePrevious(){
+  const shot=active(),previous=project.shots[project.shots.indexOf(shot)-1];
+  const take=previous?.mode!=='still'&&previous&&
+    (selectedTake(previous)||jobs.find(j=>hasResult(j)&&belongs(j,previous)&&j.mode!=='still'));
+  if(!take)throw Error(tr('前のショットの動画を先に生成してください。'));
+  if(shot.first&&!confirm(tr('現在の開始画像を前ショットの最終フレームに置き換えますか？')))return;
+  const asset=await api('/api/last-frame',{id:take.id});
+  assets.set(asset.id,asset);
+  if(active()===shot){shot.firstForRef=shot.mode==='ref';assign(shot,'first',[asset.id]);}else drawAssets();
+}
+let partialEdit;
+async function openPartialEdit(job){
+  const {shot}=await api('/jobs/'+job.id+'/details');
+  partialEdit={job,shot};
+  $('editSource').textContent=runName(job);
+  $('editPrompt').value=shot.prompt;
+  $('editStrength').value=.65;$('editFaceFix').checked=false;
+  $('editKeepAudio').checked=false;$('editAudioField').hidden=job.mode==='still';
+  fillAssetChoices($('editMask'),a=>a.kind==='image'||job.mode!=='still'&&a.kind==='video');
+  $('historyDialog').close();timeline.pause();preview('job',job.id);
+  $('editMediaDialog').showModal();
+}
+function wireNativeSettings(){
+  const pins=button(tr('キーフレーム'),openPins,tr('再生ヘッドの位置に画像を追加します。'));pins.id='editPins';
+  const next=button(tr('前ショットから続ける'),guarded(continuePrevious),tr('前の動画の最終フレームを開始画像に使います。'));next.id='continueShot';
+  $('join').before(pins,next);
+  const bake=button(tr('RefModを作成'),()=>{
+    fillAssetChoices($('refModSources'),()=>true,assetId,false);
+    $('refModName').value=assets.get(assetId)?.name.replace(/\.[^.]+$/,'')||'';
+    $('bakeRefModStatus').textContent='';
+    $('bakeRefModDialog').showModal();
+  });
+  bake.id='bakeRefMod';$('manageAssets').after(bake);
+  $('pinForm').onsubmit=guarded(event=>{
+    event.preventDefault();
+    const shot=active(),id=$('pinAsset').value,frame=$('pinFrame').valueAsNumber;
+    if(!Number.isInteger(frame)||frame<0||frame>=shot.frames||frame===0&&endpointImage(shot,'first')||frame===shot.frames-1&&endpointImage(shot,'last'))
+      throw Error(tr('中間キーフレームの画像とフレーム位置を確認してください。'));
+    shot.keyframes=[...(shot.keyframes||[]).filter(pin=>pin.frame!==frame),{id,frame}].sort((a,b)=>a.frame-b.frame);
+    persist();drawTimeline();drawPins(shot);
+  });
+  $('addRefMod').onclick=()=>{
+    const shot=active(),files=catalogs.get(shot.engineConfig.modelRoot)?.refmods||[];
+    if(files.length){(shot.refmods??=[]).push({file:files[0],strength:1,copies:1});persist();drawNativeSettings(shot);}
+  };
+  $('bakeRefModForm').onsubmit=guarded(async event=>{
+    event.preventDefault();
+    const input=event.submitter,shot=active(),modelRoot=shot.engineConfig.modelRoot;
+    input.disabled=true;$('bakeRefModStatus').textContent=tr('RefModを作成中');
+    try{
+      const answer=await api('/api/refmod',{name:$('refModName').value,modelRoot,
+        ids:[...$('refModSources').selectedOptions].map(option=>option.value),megapixels:$('refModMp').valueAsNumber||undefined});
+      await scanLibrary(modelRoot);
+      drawNativeSettings(active());$('bakeRefModStatus').textContent=answer.file;
+    }catch(error){$('bakeRefModStatus').textContent='';throw error;}
+    finally{input.disabled=false;}
+  });
+  $('editMediaForm').onsubmit=guarded(async event=>{
+    event.preventDefault();
+    const control=event.submitter;control.disabled=true;
+    try{
+      const {job,shot}=partialEdit;
+      const keepAudio=job.mode!=='still'&&$('editKeepAudio').checked;
+      const edited={...shot,name:runName(job)+' · '+tr($('editFaceFix').checked?'FaceFix':'部分再生成'),customTitle:true,
+        prompt:$('editPrompt').value,first:'',last:'',keyframes:[],followRatio:false,upscale:undefined,
+        audio:keepAudio?'generate':shot.audio,speechClarity:keepAudio?false:shot.speechClarity,
+        edit:{source:job.id,mask:$('editMask').value,denoise:$('editStrength').valueAsNumber,facefix:$('editFaceFix').checked,keepAudio}};
+      const [id]=await api('/api/jobs',[edited]);logId=id;
+      $('editMediaDialog').close();notice(tr('ショットをキューに追加しました。'));await refresh();
+    }finally{control.disabled=false;}
+  });
+  for(const [field,key] of Object.entries(windowFields))$(field).onchange=()=>{
+    const shot=active(),input=$(field),settings=shot.windows??={};
+    if(!input.value)delete settings[key];else settings[key]=input.type==='number'?input.valueAsNumber:input.value;
+    shot.chunked=true;persist();$('chunked').checked=true;drawAdvanced();
+  };
+  $('windowPrompt').onchange=()=>{
+    const shot=active();shot.windowPrompt=$('windowPrompt').value;
+    if(shot.windowPrompt.trim())shot.chunked=true;
+    persist();$('chunked').checked=shot.chunked===true;drawAdvanced();
+  };
+  for(const field of performanceFields)$(field).onchange=()=>{
+    const shot=active(),settings=shot.performance??={},input=$(field);
+    if(!input.value.trim())delete settings[field];else settings[field]=input.type==='number'?input.valueAsNumber:input.value.trim();
+    persist();
+  };
+  $('customSigmas').onchange=guarded(()=>{
+    const shot=active();shot.customSigmas=$('customSigmas').value;persist();
+    shot.steps=sigmaKnots(shot.customSigmas).length-1;persist();drawSamplerSettings(shot);
+  });
 }
 function seekTimeline(s,seconds,play){
   const changed=project.active!==s.id;if(changed){project.active=s.id;drawEditor();}
@@ -1081,6 +1374,7 @@ function wireEditor(){
   for(const id of ['addShot','appendDrop','timeline'])bindDrop($(id),appendMedia,newHint);
   $('appendDrop').onclick=()=>$('addShot').click();
   timeline=createTimeline({getShots:()=>project.shots,takeFor:selectedTake,seekTo:seekTimeline,audioName:s=>s.audio==='external'?assets.get(s.sound)?.name:'',wireAudio:(node,s)=>bindDrop(node,async dt=>assign(s,'sound',await droppedAssets(dt)),({kind,count})=>['audio','video','file'].includes(kind)&&count<=1?tr('このショットの音声に配置'):'')});timeline.bind(drawTimeline);edits.reset(project);
+  wireNativeSettings();
   function loadDraft(raw){timeline.home();project=readProject(raw);edits.reset(project);assetId=null;persist();drawEditor();previewShot();}
   projectFiles({get:()=>project,load:loadDraft,fresh,notice,guard:guarded});
   for(const [key,label] of Object.entries(componentLabels())){
@@ -1096,7 +1390,7 @@ function wireEditor(){
         delete config.components['video-vae-decode'];
         if(overrides){delete overrides.encodeVae;delete overrides.decodeVae;}
       }else if(overrides&&[dwdSchedule,longSchedule].includes(shot.schedule)){
-        delete overrides[presetComponentFields[key]];
+        delete overrides[key==='dwd-adapter'?'adapter':presetComponentFields[key]];
       }
       showComponentFile(select);
       persist();
@@ -1143,7 +1437,7 @@ function wireEditor(){
     if((catalogs.get(s.engineConfig.modelRoot)?.loras||[]).length)select.focus();
     else fileAction(select,'@browse');
   };
-  $('chunked').onchange=()=>{active().chunked=$('chunked').checked;persist();};
+  $('chunked').onchange=()=>{active().chunked=$('chunked').checked;persist();drawAdvanced();};
   for(const id of ['sizeDetailsButton','negativePromptButton']){
     const trigger=$(id),panel=$(trigger.getAttribute('aria-controls'));
     trigger.onclick=()=>{
@@ -1171,8 +1465,9 @@ function wireEditor(){
     s.sampler=samplerFor(s);
     s.schedule=$('samplingSchedule').value;
     delete s.presetSettings;
-    s.steps=fixedScheduleSteps(s.schedule)??s.steps;
-    persist();drawAdvanced();
+    if(s.schedule==='custom'&&!s.customSigmas)s.customSigmas='1, 0.7, 0.3, 0';
+    s.steps=s.schedule==='custom'?sigmaKnots(s.customSigmas).length-1:fixedScheduleSteps(s.schedule)??s.steps;
+    persist();drawEditor();
   };
   const resize=guarded(async()=>{const s=active(),mp=$('megapixels').valueAsNumber,ratio=$('ratioPreset').value;
     if(!Number.isFinite(mp)||mp<=0)throw Error(tr('画素数は正の値を入力してください。'));
@@ -1337,6 +1632,49 @@ function wireStudio(){
     localStorage.setItem(key,'1');
     showSettings(undefined,{ids,modelIds});
   }
+  $('generationPreset').onchange=()=>drawGenerationPreset(active());
+  $('applyGenerationPreset').onclick=guarded(async()=>{
+    const shot=active(),preset=selectedRecipe(shot,$('generationPreset').value);
+    if(!preset||shot.mode==='still')return;
+    if(preset.checkpoint&&!preset.model)throw Error(tr('モデルフォルダーにプリセットのチェックポイントがありません。')+' '+preset.checkpoint);
+    if(preset.adapter){
+      const groups=catalogs.get(shot.engineConfig.modelRoot)||emptyCatalog;
+      const adapter=matchingWeight(preset.adapter,dwdFiles(groups));
+      if(!adapter){
+        showSettings(undefined,{ids:[],modelIds:['adapters/'+preset.adapter]});
+        return;
+      }
+      const files=loraRows(shot).map(row=>row.file).filter(Boolean);
+      const options=[shot.chunked&&tr('区間の継ぎ目補正'),usesSteppe(shot)&&'Steppe',
+        shot.refTokens==='codec'&&'CodecOPSD',shot.refTokens==='pcrg'&&'PCRG',shot.mask&&tr('参照マスク')].filter(Boolean);
+      if((files.length||options.length)&&!confirm(tr('次の設定をオフにしてDWDプリセットを適用しますか？')+'\n'+[...files,...options].join('\n')))return;
+      writeLoraRows(shot,[]);
+      Object.assign(shot,preset.settings,{model:preset.model,refTokens:'full',mask:''});
+      shot.engineConfig.components={...shot.engineConfig.components,'dwd-adapter':adapter};
+      delete shot.presetSettings;
+      delete shot.upscale;
+      persist();drawEditor();
+      return;
+    }
+    const adapter=preset.lora&&presetLora(shot,preset);
+    if(preset.lora&&!adapter){
+      showSettings(undefined,{ids:[],modelIds:['loras/'+preset.lora]});
+      return;
+    }
+    const rows=loraRows(shot);
+    const speedLora=row=>row.method!=='ref'&&/^(?:pika_h3_flex_|anyflow2_h3_|minimax_h3_fl?2v_turbo|pi_h3_)/i.test(baseName(row.file));
+    const switching=rows.filter(row=>speedLora(row)&&baseName(row.file).toLowerCase()!==baseName(adapter).toLowerCase());
+    if(switching.length&&!confirm(tr('以下の高速化LoRAを外してプリセットを適用しますか？')+'\n'+switching.map(row=>row.file).join('\n')))return;
+    if(switching.length||adapter){
+      const keep=rows.filter(row=>!switching.includes(row)&&(!adapter||baseName(row.file).toLowerCase()!==baseName(adapter).toLowerCase()));
+      const method=preset.method||(/(?:^|[_-])(?:int8|bf16)(?:[_-]|$)/i.test(baseName(preset.model))?'fold':'branch');
+      writeLoraRows(shot,adapter?[{file:adapter,strength:1,method},...keep]:keep);
+    }
+    Object.assign(shot,preset.settings);
+    if(preset.model){shot.model=preset.model;shot.manualWeights=true;}
+    delete shot.presetSettings;
+    persist();drawEditor();
+  });
   $('codecSetup').onclick=guarded(()=>offerCodecSetup(false));
   async function offerSteppeSetup(automatic){
     const shot=active(),folder=shot.engineConfig.modelRoot;
@@ -1459,6 +1797,7 @@ function wire(){
       if(k==='name'){s.customTitle=true;delete s.copyCount;}
       if(k==='model'){
         s.manualWeights=!!s.model;
+        if(s.schedule===dwdSchedule&&s.presetSettings?.weights)delete s.presetSettings.weights.model;
         drawEditor();
       }
       if(k==='steps')drawAdvanced();
@@ -1501,7 +1840,7 @@ async function submit(shots,joining=false){
   try{
     if(!joining){
       if(shots.some(pausedPreset))throw Error('この旧生成方式は保留中です。生成設定でスケジュールを選び直してください。');
-      if(shots.some(s=>!s.model))throw Error('生成モデルを見つけられません。モデルフォルダーまたはチェックポイントを指定してください。');
+      if(shots.some(s=>s.schedule!==dwdSchedule&&!s.model))throw Error('生成モデルを見つけられません。モデルフォルダーまたはチェックポイントを指定してください。');
       for(const s of shots)if(s.followRatio)await followAspect(s);
     }
     const batch=shots.map(({modeChoices,...s})=>({...s,name:runName(s),projectId:project.projectId,refs:s.mode==='fl'?[]:s.mode==='still'?s.refs.filter(id=>assets.get(id)?.kind==='image'):s.refs}));

@@ -35,6 +35,11 @@ export function createTimeline({getShots,takeFor,seekTo,audioName,wireAudio}){
       if(shot.mode==='still'){stills.append(b);continue;}
       const segment=spans.find(s=>s.shot===shot);
       const px=Math.max(1,(segment.end-segment.start)*scale);b.style.width=px+'px';
+      for(const pin of shot.keyframes||[]){
+        const mark=document.createElement('span');mark.className='keyframeMarker';
+        mark.style.left=Math.min(px,Math.max(0,pin.frame/24*scale))+'px';
+        mark.title=tr('中間キーフレーム')+' · '+stamp(pin.frame/24);b.append(mark);
+      }
       const sound=document.createElement('div');sound.className='audioClip';sound.style.width=px+'px';sound.textContent=audioName(shot)||tr('♫ 音声をドロップ');sound.title=runName(shot)+' · '+sound.textContent;audio.append(sound);wireAudio(sound,shot);
       if(segment.take){const strip=document.createElement('span');strip.className='clipFrames';const count=Math.max(1,Math.min(24,Math.ceil(px/95)));
         for(let i=0;i<count;i++){const tile=document.createElement('span'),film=document.createElement('img');film.className='film';film.alt='';film.draggable=false;film.src='/jobs/'+segment.take.id+'/filmstrip';
@@ -89,6 +94,6 @@ export function createTimeline({getShots,takeFor,seekTo,audioName,wireAudio}){
     }
   }
   new ResizeObserver(()=>refresh()).observe(scroll);
-  return {paint,pause,addHandles,seekAt(clientX){pause();set((clientX-canvas.getBoundingClientRect().left)/scale);},syncVideo(id,local){const span=spans.find(s=>s.shot.id===id);if(!playing&&span)set(span.start+Math.min(local,span.end-span.start),false);},bind(fn){redraw=fn;},home(){pause();set(0,false);scroll.scrollLeft=0;},startOf(id){pause();const s=spans.find(s=>s.shot.id===id);if(s)set(s.start,false);},pixelsPerSecond:()=>scale};
+  return {paint,pause,addHandles,frameAtHead(id){const span=spans.find(s=>s.shot.id===id);return span?Math.round((Math.max(span.start,Math.min(span.end-1/24,time))-span.start)*24):0;},seekAt(clientX){pause();set((clientX-canvas.getBoundingClientRect().left)/scale);},syncVideo(id,local){const span=spans.find(s=>s.shot.id===id);if(!playing&&span)set(span.start+Math.min(local,span.end-span.start),false);},bind(fn){redraw=fn;},home(){pause();set(0,false);scroll.scrollLeft=0;},startOf(id){pause();const s=spans.find(s=>s.shot.id===id);if(s)set(s.start,false);},pixelsPerSecond:()=>scale};
 }
 

@@ -13,9 +13,13 @@ export const longLabel=backend=>({none:'なし',tela:'Tela B',continuum:'Continu
 export const dwdRuntimeHint='DWD 1.5でTela Bを使うには対応版のTelaが必要です。現在は1回で生成します。';
 export const dwdContinuumHint='DWD 1.5の長尺生成にはTela Bを選べます。';
 
-export function longWindowArgs(frames,steps){
-  const window=141, overlap=22;
+export function longWindowArgs(frames,steps,settings={}){
+  const {frames:window=141,overlap=22,blend:requested=''}=settings;
+  if(!Number.isSafeInteger(window)||window<5||!Number.isSafeInteger(overlap)||overlap<0||overlap>=window)
+    throw Error('区間フレーム数と重複を確認してください。');
+  if(requested&&!/^(?:auto|average|pin(?::\d+)?|warmup(?::\d+(?::\d+)?)?)$/.test(requested))
+    throw Error('区間の継ぎ方を確認してください。');
   if(frames<=window)return [];
-  const blend=steps>1?'warmup:'+Math.min(3,steps-1)+':5':'pin:5';
+  const blend=requested||(steps>1?'warmup:'+Math.min(3,steps-1)+':5':'pin:5');
   return ['--window-frames',String(window),'--window-overlap',String(overlap),'--window-rope','local','--window-blend',blend];
 }

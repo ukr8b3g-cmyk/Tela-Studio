@@ -2,11 +2,30 @@ import {dwdSchedule,dwdSteps} from './dwd.js';
 import {x2Schedule,x2Steps} from './x2.js';
 import {longSchedule} from './continuation.js';
 
-export const pausedPreset=shot=>[longSchedule,dwdSchedule,x2Schedule].includes(shot.schedule);
+export const pausedPreset=shot=>[longSchedule,x2Schedule].includes(shot.schedule);
 
 export const flPikaSchedule='flPika6';
 export const refPikaSchedule='refPika6';
 export const singularityW4A8='Minimax-h3_Singularity_ref2va_v1.3_Pruned_w4a8.safetensors';
+
+export const generationPresets={
+  standard:{label:'Tela標準 · Pika 6ステップ',
+    help:'素材に合わせてFL2VAまたはRef2VAの標準モデルとPika LoRAを選びます。',
+    base:'auto',settings:{sampler:'lcm',steps:6,cfg:1,videoShift:12,audioShift:3,spark:true,attentionPrecision:'auto'}},
+  anyflow2:{label:'AnyFlow 2.0 Ref2VA · 4ステップ',
+    help:'Ref2VA向け。専用LoRAと、TelaのAnyFlow 4ステップ設定を適用します。',
+    settings:{sampler:'euler',schedule:'engine',steps:4,cfg:1,videoShift:12,audioShift:3,spark:true},
+    base:'ref',lora:'anyflow2_h3_ref2va_33b_4step_bf16.safetensors'},
+  anyflowT2va:{label:'AnyFlow 2.0 T2VA · 4ステップ',
+    help:'FL2VA／T2VA用のAnyFlow LoRAと、Euler 4ステップ、CFG 1、Shift 12/3を適用します。',
+    settings:{sampler:'euler',schedule:'engine',steps:4,cfg:1,videoShift:12,audioShift:3,spark:true},
+    base:'fl',lora:'anyflow2_h3_t2va_33b_4step_bf16.safetensors'},
+  lightx2v:{label:'LightX2V · 8ステップ',
+    help:'FL2VA用のTurbo LoRA、Euler 8ステップ、CFG 1、Shift 6/3とLightX2Vのsigma列を適用します。',
+    settings:{sampler:'euler',schedule:'turbo8',steps:8,cfg:1,videoShift:6,audioShift:3},
+    base:'fl',lora:'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',
+    alternatives:['minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors','minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors']}
+};
 
 export const presets={
   [flPikaSchedule]:{label:'FL2VA · Pika 6ステップ',mode:'fl',steps:6,sampler:'lcm',videoShift:12,audioShift:3,
@@ -42,8 +61,29 @@ export function samplerFor(shot){
 const recordedPresets={
   [x2Schedule]:{label:'piFlow X2-Stream',steps:x2Steps,sampler:'euler',videoShift:12,audioShift:3,
     minRawT:0,maxRawT:.93,lastStepScale:.6},
-  beta57:{label:'保存済みのスケジュール',sampler:'euler',videoShift:12,audioShift:3}
+  beta57:{label:'Beta57',sampler:'euler',videoShift:12,audioShift:3},
+  turbo8:{label:'LightX2V（8ステップ）'},
+  custom:{label:'カスタムsigma列'}
 };
+
+export const samplerOptions=[['lcm','LCM'],['euler','Euler'],['piflow','pi-Flow'],['euler_ancestral','Euler Ancestral'],
+  ['res_multistep','RES Multistep'],['dpmpp_2m','DPM++ 2M'],['dpmpp_2m_sde','DPM++ 2M SDE'],['er_sde','ER-SDE'],['dpmpp_3m_sde','DPM++ 3M SDE']];
+export const samplersWithHistory=new Set(samplerOptions.slice(4).map(([id])=>id));
+
+export function sigmaKnots(input){
+  const entries=String(input??'').trim().split(/[,\s]+/);
+  const values=entries.map(Number);
+  if(entries.length<2||values.some((value,i)=>!entries[i]||!Number.isFinite(value)||value<0||value>1||(i>0&&Math.fround(values[i-1])<=Math.fround(value))))
+    throw Error('sigma列には0〜1の値を降順で2個以上入力してください。');
+  return values;
+}
+
+export function renderPrompt(shot){
+  if(!shot.chunked||!shot.windowPrompt?.trim())return shot.prompt;
+  const beats=shot.windowPrompt.trim().split(/\r?\n/).map(text=>text.trim()).filter(Boolean);
+  return shot.frames<=(shot.windows?.frames??141)?beats[0]:beats.join(' || ');
+}
+export const endpointImage=(shot,key)=>shot.mode==='fl'||shot.mode==='ref'&&key==='first'&&shot.firstForRef?shot[key]:'';
 
 export function presetValues(shot){
   const defaults=presets[shot.schedule]??recordedPresets[shot.schedule];
@@ -64,6 +104,7 @@ export const presetComponentFields={
 };
 
 export function usesComponent(shot,key){
+  if(key==='dwd-adapter')return shot.schedule===dwdSchedule;
   if(key==='text-encoder')return true;
   if(key==='image-vae')return shot.mode==='still';
   if(shot.mode==='still')return false;

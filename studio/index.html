@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tela Studio</title><link rel="stylesheet" href="/ez.css"><link rel="stylesheet" href="/studio.css"><script type="module" src="/ui.js"></script></head>
 <body class="h3ez-studio"><main>
-<header class="ez-top"><div class="brand"><b aria-hidden="true">▥</b><h1>Tela Studio</h1><small title="v0.1.0-beta.7">実験版</small></div><span id="summary"></span><div class="spacer"></div><button id="historyOpen">履歴</button><button id="settingsOpen">設定</button><button id="engineMenuButton" type="button" popovertarget="engineMenu" aria-label="CUDAの切替" title="次の生成で使うCUDAビルドを切り替えます。"><span id="engineVersionLabel">Tela</span> ▾</button><details id="fileMenu"><summary>ファイル</summary><div><button id="newProject">新規プロジェクト</button><button id="open">開く…</button><button id="saveAs">名前を付けて保存…</button></div></details><button id="save">保存</button><input hidden id="projectFile" type="file" accept=".json"><div class="generationActions"><button id="all">全ショットを生成</button><button class="primary" id="render">▶ 選択ショットを生成</button></div></header>
+<header class="ez-top"><div class="brand"><b aria-hidden="true">▥</b><h1>Tela Studio</h1><small title="v0.1.0-beta.8">実験版</small></div><span id="summary"></span><div class="spacer"></div><button id="historyOpen">履歴</button><button id="settingsOpen">設定</button><button id="engineMenuButton" type="button" popovertarget="engineMenu" aria-label="CUDAの切替" title="次の生成で使うCUDAビルドを切り替えます。"><span id="engineVersionLabel">Tela</span> ▾</button><details id="fileMenu"><summary>ファイル</summary><div><button id="newProject">新規プロジェクト</button><button id="open">開く…</button><button id="saveAs">名前を付けて保存…</button></div></details><button id="save">保存</button><input hidden id="projectFile" type="file" accept=".json"><div class="generationActions"><button id="all">全ショットを生成</button><button class="primary" id="render">▶ 選択ショットを生成</button></div></header>
 <section id="progressStrip" aria-label="生成の進捗"><strong id="phaseName">待機中</strong><progress id="phaseBar" max="5" value="0" aria-label="生成の進捗"></progress><span id="elapsed">経過 —</span><span id="queued"></span>
 <div id="residentStrip"><button id="residentSummary" popovertarget="residentInfo" aria-label="常駐モデルとVRAMの詳細"><span id="stripState">確認中</span><span id="stripModel" hidden></span><span id="stripLora" hidden></span><span aria-hidden="true">▾</span></button><span id="stripMemory" title="GPU全体のVRAM使用量">VRAM —</span><span id="stripTimer" hidden></span><button id="stripFree" aria-label="VRAMを解放" disabled>解放</button></div>
 </section>
@@ -44,6 +44,7 @@
 <details id="generationPanel">
 <summary>生成設定 <small id="generationBrief"></small></summary>
 <div class="settings">
+<div id="generationPresetRow" class="generationPresetRow"><label>生成プリセット<select id="generationPreset"></select></label><button id="applyGenerationPreset" type="button">適用</button></div>
 <div class="settingGrid">
 <label>ステップ数<input id="steps" type="number" min="1" step="1"></label>
 <label>CFG<input type="number" id="cfgScale" step="0.1"></label>
@@ -53,9 +54,10 @@
 <label>サンプラー<select id="sampler"></select></label>
 <label>スケジューラー<select id="samplingSchedule"></select></label>
 </div>
+<label id="sigmaField" hidden>カスタムsigma列<textarea id="customSigmas" rows="2" placeholder="1, 0.7, 0.3, 0" title="ノイズ量を降順で指定します。ステップ数は値の個数より1少なくなります。"></textarea></label>
 <details id="presetParameters" hidden><summary>Shift <small id="shiftBrief"></small></summary><div class="two" id="presetParametersBody"></div></details>
 <div class="settingGrid">
-<label id="nativeAttentionField">Attention精度<select id="nativeAttention"><option value="auto">自動（標準）</option><option value="fp4">FP4（Blackwell）</option></select></label>
+<label id="nativeAttentionField">Attention精度<select id="nativeAttention"><option value="auto">自動（標準）</option><option value="int8">Dense INT8</option><option value="fp4">FP4（Blackwell）</option></select></label>
 <label>VRAM予算<input id="budget" list="budgetChoices" placeholder="自動" spellcheck="false" autocomplete="off"></label>
 <label class="check" id="telaSparkField"><input id="spark" type="checkbox" title="生成サイズが小さい場合はDenseで生成します">Spark</label>
 </div>
@@ -65,6 +67,23 @@
 <label class="check" id="speechClarityField" hidden><input id="speechClarity" type="checkbox">声を明瞭にする</label>
 </div>
 <div id="refControls"><div class="two"><label>参照トークン<select id="refTokens"><option value="full">すべて</option><option value="codec">CodecOPSD</option><option value="pcrg">PCRG</option></select></label><label>参照マスク<select id="mask"></select></label></div><div id="codecControls" class="two" hidden><label>参照LoRA<select id="codecLora" data-weight-kind="lora"></select></label><div><output id="codecStatus" aria-live="polite"></output> <button type="button" id="codecSetup">セットアップ…</button></div></div><div id="refSizes"></div></div>
+<details id="windowSettings"><summary>長尺設定</summary>
+<div class="settingGrid">
+<label>区間（フレーム）<input id="windowFrames" type="number" min="5" step="1" placeholder="141"></label>
+<label>重複（フレーム）<input id="windowOverlap" type="number" min="0" step="1" placeholder="22"></label>
+<label>継ぎ方<select id="windowBlend"><option value="">Studio標準</option><option value="auto">Tela自動</option><option value="warmup">Warmup</option><option value="pin">Pin</option><option value="average">Average</option></select></label>
+</div><label>区間プロンプト<textarea id="windowPrompt" rows="2" title="1行につき1区間のプロンプトです。空欄ではショットのプロンプトを使います。"></textarea></label></details>
+<details id="refmodSettings"><summary>RefMod</summary><div id="refmodRows"></div><button type="button" id="addRefMod">＋ RefMod</button></details>
+<details id="speedSettings"><summary>高速化・メモリ</summary>
+<div class="settingGrid">
+<label>DnA参照キャッシュ<input id="refCache" list="refCacheChoices" placeholder="off" title="参照素材のKVを再利用します。off、auto、dna、または dna:0,3 を指定できます。"></label>
+<datalist id="refCacheChoices"><option value="off"><option value="auto"><option value="dna"></datalist>
+<label>Step Cache<select id="stepCache" title="デノイズの計算結果を再利用します。有効にすると出力が変わることがあります。"><option value="">off</option><option value="reuse">reuse</option><option value="tea">tea</option><option value="taylor">taylor</option></select></label>
+<label>Step Cacheしきい値<input id="stepCacheThreshold" type="number" min="0" step="any" placeholder="0.3"></label>
+<label>CUDA Graph<select id="cudaGraph" title="同じ形状のCUDA処理をまとめて起動します。autoではTelaが適用条件を判定します。"><option value="">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
+<label>GPU負荷上限（%）<input id="gpuLimit" type="number" min="10" max="100" step="1" placeholder="100" title="GPUの稼働率を10〜100%で指定します。空欄ではTelaの設定を使います。"></label>
+<label>RAM予算<input id="ramBudget" placeholder="auto" title="システムメモリの予算です。auto、32gb、8192mbなどを指定できます。"></label>
+</div></details>
 </div>
 </details>
 <datalist id="budgetChoices"><option value="auto">自動</option><option value="6gb"><option value="8gb"><option value="12gb"><option value="16gb"><option value="24gb"></datalist>
@@ -87,5 +106,15 @@
 <footer><span id="notice" role="status" aria-live="polite"></span></footer>
 </main><dialog id="modelPresetDialog"><div class="section"><h2>モデル設定を保存</h2><button class="close" type="button">閉じる</button></div><form id="modelPresetForm"><label>設定名<input type="text" id="modelPresetName" required></label><div class="actions"><button class="primary" type="submit">保存</button></div></form></dialog><dialog id="folderDialog"><div class="section"><h2>モデルフォルダー</h2><button class="close">閉じる</button></div><label>フォルダーの絶対パス<input id="folderPath"></label><div class="actions"><button id="browseRoot">参照…</button><button id="applyRoot" class="primary">このフォルダーを使用</button></div></dialog><dialog id="pathDialog"><div class="section"><h2 id="weightDialogTitle">モデルファイルを開く</h2><button class="close">閉じる</button></div><label>ファイルの絶対パス<input id="manualPath"></label><div class="actions"><button id="browseFile">参照…</button><button id="usePath" class="primary">開く</button></div><small id="pathError"></small></dialog><dialog id="settingsDialog"><div class="section"><h2>Studio設定</h2><button class="close" aria-label="閉じる">閉じる</button></div><div class="settings"><label>表示言語<select id="language"><option value="auto">自動</option><option value="en">英語</option><option value="ja">日本語</option></select></label><label>生成方式<select id="backend"><option value="cli">ショットごとに起動（従来方式）</option><option value="serve">モデルを常駐（tela serve）</option></select></label><details id="residentPanel"><summary>常駐モデル・VRAM</summary><div class="settings"><strong id="residentState" role="status">確認中…</strong><div id="residentWeights" hidden><div>モデル</div><div class="residentFile" id="residentModel"></div><div>LoRA</div><div class="residentFile" id="residentLoras"></div></div><button id="freeResident" type="button" disabled>VRAMを解放</button><small id="residentNote"></small><label>自動解放までの待機時間（分）<input id="idleMinutes" type="number" min="0" step="1" value="0"></label></div></details><label>新規ショットのVRAM予算<input id="prefBudget" list="budgetChoices" placeholder="自動" spellcheck="false" autocomplete="off"></label><details><summary>保存・進捗</summary><div class="settings"><label><input id="autoDraft" type="checkbox"> 下書きをブラウザーに自動保存</label><label>出力先フォルダー<input id="exportDir" placeholder="Studioのoutputsフォルダー"></label><label>保存方法<select id="outputMode"><option value="direct">出力先に直接保存</option><option value="subfolder">指定したサブフォルダーに保存</option></select></label><label id="outputSubfolderField" hidden>フォルダー名<input id="outputSubfolder" type="text"></label><div><button id="browseExport">フォルダーを選択…</button> <button id="showOutput">保存先を開く</button></div><label>実行表示<select id="progressMode"><option value="steps">実ステップと経過時間</option><option value="log">詳細ロードログと工程</option></select></label></div></details><button id="savePrefs" class="primary">設定を保存</button><details><summary>モデル・保存先・診断</summary><pre id="paths"></pre><button id="doctor">Telaを診断</button><pre id="diagnosis"></pre></details></div></dialog>
 <dialog id="mediaDialog"><div class="section"><h2>素材管理</h2><button class="close">閉じる</button></div><div id="mediaRows"></div></dialog>
+<dialog id="pinDialog"><div class="section"><h2>中間キーフレーム</h2><button type="button" class="close">閉じる</button></div>
+<div id="pinRows"></div><form id="pinForm" class="settings"><div class="two"><label>画像<select id="pinAsset" required></select></label><label>フレーム位置（0始まり）<input type="number" min="0" step="1" id="pinFrame" required></label></div><div class="actions"><button type="submit">追加</button></div></form></dialog>
+<dialog id="bakeRefModDialog"><div class="section"><h2>RefModを作成</h2><button type="button" class="close">閉じる</button></div><form id="bakeRefModForm" class="settings">
+<label>名前<input id="refModName" required></label><label>素材<select id="refModSources" multiple required title="CtrlキーまたはShiftキーで複数の素材を選択できます。"></select></label><label>画素数（MP）<input id="refModMp" type="number" min="0" step="any" placeholder="自動"></label><output id="bakeRefModStatus" aria-live="polite"></output>
+<div class="actions"><button type="submit" class="primary">作成</button></div></form></dialog>
+<dialog id="editMediaDialog"><div class="section"><h2>部分再生成</h2><button type="button" class="close">閉じる</button></div>
+<form id="editMediaForm" class="settings"><output id="editSource"></output><label>修正プロンプト<textarea id="editPrompt" rows="3"></textarea></label>
+<label>マスク<select id="editMask" required title="白い部分を再生成し、黒い部分を保持します。グレーで境界をぼかせます。"></select></label>
+<div class="settingGrid"><label>再生成の強度<input id="editStrength" type="number" min="0" max="1" step="any" value="0.65" required></label><label class="check"><input id="editFaceFix" type="checkbox" title="マスク周辺を拡大して生成し、元の画像や動画に戻します。">FaceFix</label><label class="check" id="editAudioField"><input id="editKeepAudio" type="checkbox">元の音声を保持</label></div>
+<div class="actions"><button type="submit" class="primary">キューに追加</button></div></form></dialog>
 <dialog id="takeDialog"><div class="section"><h2>実行内容</h2><button class="close">閉じる</button></div><div id="takeInfo"></div></dialog></body></html>
 

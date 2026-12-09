@@ -1,8 +1,8 @@
 import {durationFrames,maxVideoFrames} from './duration.js';
 import {compareVideos} from './server-video-comparison.mjs';
 import {snapshotComponents,snapshotLoggedComponents,componentHistory} from './component-history.mjs';
-import {dwdSchedule,dwdModel,dwdNativeModel,dwdAdapter} from './dwd.js';
-import {presets,presetValues,presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,beta57Knots,flPikaSchedule,refPikaSchedule,flPikaKnots} from './presets.js';
+import {dwdSchedule,dwdModel,dwdAdapter,dwdCheckpoint,dwdAdapterFor} from './dwd.js';
+import {presets,presetValues,presetComponentFields,usesComponent,pausedPreset,scheduleFor,samplerFor,fixedScheduleSteps,shiftFor,beta57Knots,flPikaSchedule,refPikaSchedule,flPikaKnots,sigmaKnots,samplersWithHistory,renderPrompt,endpointImage} from './presets.js';
 import {migrateX2Shot,x2Schedule,x2Weights} from './x2.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,7 +26,16 @@ import {sourceVideoFrame,outputCanvas,videoCanvas,videoGrid,videoAspectSource,vi
 const studio = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(studio);
 const dataRoot=process.env.TELA_STUDIO_DATA_ROOT?path.resolve(process.env.TELA_STUDIO_DATA_ROOT):root;
-const setup=new RuntimeSetup(dataRoot);
+const localPresetsFile=path.join(dataRoot,'studio-local-presets.json');
+let localGenerationPresets=[];
+if(fs.existsSync(localPresetsFile)){
+  try{
+    const entries=JSON.parse(fs.readFileSync(localPresetsFile,'utf8'));
+    localGenerationPresets=entries.filter(p=>p&&typeof p.label==='string'&&p.settings&&typeof p.settings==='object');
+  }catch(error){console.warn('Studio local presets:',error.message);}
+}
+const localModelDownloads=localGenerationPresets.flatMap(p=>typeof p.adapter==='string'?['adapters/'+p.adapter]:[]);
+const setup=new RuntimeSetup(dataRoot,localModelDownloads);
 const managedBin=(id,name)=>path.join(runtimeDir(dataRoot,id),'bin',name);
 const inheritedPath=process.env.PATH||'';
 function refreshMediaPath(){
@@ -203,8 +212,7 @@ function scheduleRelease(){
 }
 const evidence=new Map();
 const standardWindows=s=>['fl','ref'].includes(s.mode)&&s.chunked===true;
-const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindowArgs(s.frames,s.steps).length>0);
-const samplersWithHistory=new Set(['res_multistep','er_sde','dpmpp_2m','dpmpp_2m_sde','dpmpp_3m_sde']);
+const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindowArgs(s.frames,s.steps,s.windows).length>0);
 function checkpointInfo(file){
   if(!file)return undefined;
   const stat=fs.statSync(file,{throwIfNoEntry:false});
@@ -218,7 +226,7 @@ function configuration(){
     for(const name of names)sizes[name]=fs.statSync(path.resolve(preferences.modelRoot||models,group,name)).size;
   }
   const example=assets.has(exampleAsset.id)&&fs.existsSync(examplePrompt)?{first:exampleAsset.id,prompt:fs.readFileSync(examplePrompt,'utf8').trim()}:undefined;
-  return {steppe:true,steppeMultipliers:true,
+  return {steppe:true,steppeMultipliers:true,localGenerationPresets,
     systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
 }
 function outputFolder(settings){
@@ -278,6 +286,92 @@ function lookup(id) {
   return a;
 }
 const mediaPath = a => path.join(media,a.id+a.ext);
+function completedOutput(id){
+  const job=jobs.get(id);
+  if(!job||job.state!=='done'||!resultAvailable(job))fail('生成結果が見つかりません。',404);
+  return job;
+}
+async function previousFrame(id){
+  const job=completedOutput(id);
+  if(job.shot.mode==='still')fail('動画の生成結果を選んでください。');
+  const a={id:randomUUID(),name:(job.shot.name||'Shot')+' · Last Frame.png',kind:'image',ext:'.png'};
+  const file=mediaPath(a);
+  try{
+    // Reversing only the tail keeps memory bounded and selects the final decoded frame.
+    try{
+      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-sseof','-1','-i',resultPath(job),'-map','0:v:0','-vf','reverse','-frames:v','1',file],{windowsHide:true});
+    }catch(error){
+      if(error.code==='ENOENT')throw error;
+      fs.rmSync(file,{force:true});
+    }
+    if(!fs.statSync(file,{throwIfNoEntry:false})?.size){
+      fs.rmSync(file,{force:true});
+      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',resultPath(job),'-map','0:v:0','-f','image2','-update','1',file],{windowsHide:true});
+    }
+    if(!fs.statSync(file,{throwIfNoEntry:false})?.size)fail('最終フレームを読み取れません。');
+    save(path.join(media,a.id+'.json'),a);assets.set(a.id,a);
+    return a;
+  }catch(error){fs.rmSync(file,{force:true});throw error;}
+}
+const audioStreams=new Map();
+async function guideHasAudio(id){
+  const a=lookup(id);
+  if(a.kind!=='video')return false;
+  if(!audioStreams.has(id)){
+    const check=exec(mediaCommand('ffprobe'),['-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',mediaPath(a)],{windowsHide:true})
+      .then(({stdout})=>Boolean(stdout.trim())).catch(error=>{audioStreams.delete(id);throw error;});
+    audioStreams.set(id,check);
+  }
+  return audioStreams.get(id);
+}
+function performanceArgs(settings={}){
+  const args=[];
+  for(const [key,flag,pattern] of [
+    ['refCache','--ref-cache',/^(?:off|auto|dna(?::\d+(?:,\d+)*)?)$/],
+    ['stepCache','--step-cache',/^(?:off|reuse|tea|taylor)$/],
+    ['cudaGraph','--cuda-graph',/^(?:off|on|auto)$/]
+  ])if(settings[key]){
+    if(typeof settings[key]!=='string'||!pattern.test(settings[key]))fail('高速化設定を確認してください。');
+    args.push(flag,settings[key]);
+  }
+  if(settings.stepCacheThreshold!==undefined){
+    if(!Number.isFinite(settings.stepCacheThreshold)||settings.stepCacheThreshold<0)fail('Step Cacheのしきい値を確認してください。');
+    args.push('--step-cache-thresh',String(settings.stepCacheThreshold));
+  }
+  if(settings.gpuLimit!==undefined)args.push('--gpu-limit',String(integer(settings.gpuLimit,10,100,'GPU負荷上限')));
+  if(settings.ramBudget)args.push('--ram-budget',vramBudget(settings.ramBudget));
+  return args;
+}
+async function bakeRefMod({ids,name,modelRoot,megapixels}){
+  const library=directory(modelRoot||preferences.modelRoot||models);
+  if(!Array.isArray(ids)||!ids.length||ids.length>256||typeof name!=='string'||!name.trim())
+    fail('RefModの名前と素材を指定してください。');
+  const sources=ids.map(lookup);
+  if(megapixels!=null&&(!Number.isFinite(megapixels)||megapixels<=0))fail('画素数は正の値を入力してください。');
+  if(working)fail('生成が終わってからRefModを作成してください。',409);
+  const engine=runtimeFor(preferences.standardEngine);
+  if(!fs.statSync(engine,{throwIfNoEntry:false})?.isFile())fail('Telaエンジンをセットアップしてください。');
+  working=true;clearReleaseTimer();
+  const controller=new AbortController();
+  current={cancel:()=>controller.abort()};
+  const folder=path.join(library,'refmods');
+  const display=name.trim(),stem=display.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100);
+  const file=stem+'-'+randomUUID().slice(0,8)+'.safetensors', target=path.join(folder,file);
+  const work=path.join(folder,'studio-'+randomUUID()+'.tmp.safetensors');
+  try{
+    await resident.stop();
+    fs.mkdirSync(folder,{recursive:true});
+    const args=['refmod','--models',library,'--name',display,...sources.flatMap(a=>['--ref',mediaPath(a)])];
+    if(megapixels!=null)args.push('--size',megapixels+'mp');
+    await exec(engine,[...args,'-o',work],{cwd:root,env:runtimeEnv(engine),windowsHide:true,signal:controller.signal});
+    if(!fs.statSync(work,{throwIfNoEntry:false})?.size)throw Error('RefModファイルを保存できませんでした。');
+    fs.renameSync(work,target);
+    return {file,bytes:fs.statSync(target).size};
+  }finally{
+    fs.rmSync(work,{force:true});
+    current=null;working=false;void run();
+  }
+}
 function integer(value,min,max,label) {
   if (!Number.isSafeInteger(value)||value<min||value>max) fail(label+'の値を確認してください。');
   return value;
@@ -340,10 +434,10 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   if (!['fl','ref','still'].includes(s.mode)) fail('生成モードを選んでください。');
   const library=s.engineConfig?.modelRoot||preferences.modelRoot||models;
   const dwd=s.schedule===dwdSchedule,long=s.schedule===longSchedule;
-  if((dwd||long)&&s.mode!=='fl')fail('このスケジュールは動画用です。');
+  if(dwd&&s.mode==='still'||long&&s.mode!=='fl')fail('このスケジュールは動画用です。');
   const preset=dwd||long?presetValues(s):null;
   const selected=preset?.weights??{};
-  const model=dwd?selected.model||dwdNativeModel:long?selected.model||longModel:s.model;
+  const model=dwd?dwdCheckpoint(s):long?selected.model||longModel:s.model;
   if(!model)fail('使用モデルを選んでください。');
   const checkpoint=weight(library,'diffusion_models',model);
   const {width,height}=s;
@@ -361,13 +455,20 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(!asset||!['audio','video'].includes(asset.kind))fail('音声に使う動画または音声ファイルを1件選んでください。');
     audio='forced';audioSource=prepared.audio||mediaPath(asset);
   }
-  const windowArgs=(long&&longBackendFor(s)==='tela')||standardWindows(s)?longWindowArgs(s.frames,s.steps):[];
+  const windowArgs=(long&&longBackendFor(s)==='tela')||standardWindows(s)?longWindowArgs(s.frames,s.steps,s.windows):[];
   const sampler=samplerFor(s),{videoShift,audioShift}=shiftFor(s),cfg=s.cfg??1;
   if(typeof sampler!=='string'||!sampler.trim()||![videoShift,audioShift].every(n=>Number.isFinite(n)&&n>0))fail('サンプラーとShiftの値を確認してください。');
   if(!Number.isFinite(cfg))fail('CFGを確認してください。');
+  if(dwd&&cfg>1)fail('DWD 1.5ではCFGを1以下にしてください。');
+  if(dwd&&windowArgs.length)
+    fail('Tela v0.5.18のDWD 1.5は単一パスに対応します。区間の継ぎ目補正をオフにしてください。');
   if(windowArgs.length){
     if(cfg>1)fail('区間の継ぎ目補正を使うにはCFGを1以下にしてください。現在のCFGを使う場合は区間の継ぎ目補正をオフにしてください。');
-    if(s.steps>1&&samplersWithHistory.has(sampler))fail('このサンプラーは複数ステップの区間の継ぎ目補正に対応していません。LCMかEulerを選ぶか、区間の継ぎ目補正をオフにしてください。');
+    const [blend,seq]=windowArgs[windowArgs.indexOf('--window-blend')+1].split(':');
+    const averagedTail=blend==='average'||blend==='auto'&&refs.some(a=>a.kind==='video')||
+      blend==='warmup'&&(Number(seq)>0?Number(seq)<s.steps:s.steps>1);
+    if(samplersWithHistory.has(sampler)&&averagedTail)
+      fail('複数ステップのこのサンプラーで区間をつなぐには、継ぎ方をPinにしてください。');
     if(s.mode==='ref'&&(['codec','pcrg'].includes(s.refTokens)||s.mask)&&refs.some(a=>a.kind==='video'))
       fail('ガイド動画で区間の継ぎ目補正を使うには、参照トークンを「すべて」にして参照マスクを外してください。現在の参照設定を使う場合は区間の継ぎ目補正をオフにしてください。');
   }
@@ -375,14 +476,15 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(cfg),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(s.mode==='still'?1:s.frames),'--seed',String(s.seed),'--vram-budget',vramBudget(s.budget),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
   if(audioSource)args.push('--audio',audioSource);
   args.push(...windowArgs);
+  args.push(...performanceArgs(s.performance));
   if(long){
     if(!Number.isFinite(selected.adapterStrength??1))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',adapterWeight(library,selected.adapter||dwdAdapter)+':'+(selected.adapterStrength??1)+':fold');
-    if(/int8/i.test(path.basename(checkpoint)))args.push('--quant','dit=int8');
-    if(s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
   }
+  if((dwd||long)&&/int8/i.test(path.basename(checkpoint)))args.push('--quant','dit=int8');
+  if(s.attentionPrecision==='int8'||long&&s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
   if(s.attentionPrecision==='fp4')args.push('--quant','attn=fp4');
-  const loras=(dwd||long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file);
+  const loras=(long?[]:[{file:s.lora,strength:s.strength,method:s.method},...(s.extraLoras||[])]).filter(l=>l.file);
   if(s.mode==='ref'&&s.refTokens==='codec'){
     const referenceLoras=loras.filter(l=>l.method==='ref');
     if(s.codecLora){
@@ -414,22 +516,60 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(s.mode==='still')fail('Beta57は動画用です。');
     args.push('--knots',beta57Knots(s.steps,videoShift));
   }
+  if(schedule==='custom'){
+    const sigmas=sigmaKnots(s.customSigmas);
+    if(s.steps!==sigmas.length-1)fail('ステップ数と選択したスケジュールの長さを合わせてください。');
+    args.push('--knots',sigmas.join(','));
+  }
   if(s.negative?.trim())args.push('--prompt-neg','@'+path.join(dir,'negative.txt'));
   if(s.mode==='ref'&&s.refTokens&&s.refTokens!=='full'){
     if(!['codec','pcrg'].includes(s.refTokens))fail('参照トークン設定を確認してください。');
     args.push('--ref-tokens',s.refTokens);
     if(s.mask){const a=lookup(s.mask);if(a.kind==='audio')fail('画像か動画のマスクを選んでください。');args.push('--ref-mask',mediaPath(a));}
   }else if(s.mode==='ref'&&s.mask)fail('参照マスクにはCodecまたはPCRGを選んでください。');
-  if(s.mode==='fl'){
-    for(const [key,flag] of [['first','--first-frame'],['last','--last-frame']]) if(s[key]) {
-      const a=lookup(s[key]); if(a.kind!=='image') fail('開始・終了には画像を選んでください。');
+  if(s.mode!=='still'){
+    for(const [key,flag] of [['first','--first-frame'],['last','--last-frame']]) if(endpointImage(s,key)) {
+      const a=lookup(endpointImage(s,key)); if(a.kind!=='image') fail('開始・終了には画像を選んでください。');
       args.push(flag,prepared[key]||mediaPath(a));
     }
-  }else for(const a of refs){
+  }
+  const pins=[];
+  for(const a of s.mode==='fl'?[]:refs){
     if(audioSource&&a.id===s.sound&&a.kind==='audio')continue;
     const mp=s.refMegapixels?.[a.id];
     if(mp!=null&&(!Number.isFinite(mp)||mp<=0))fail('参照解像度を確認してください。');
-    args.push('--ref',prepared.refs?.get(a.id)??(mediaPath(a)+(a.kind==='image'&&mp?':'+mp+'mp':'')));
+    const scope=s.chunked?s.refWindows?.[a.id]:'';
+    if(scope&&(a.kind==='audio'||typeof scope!=='string'||!/^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/.test(scope)))fail('参照素材の区間番号を確認してください。');
+    args.push('--ref',(prepared.refs?.get(a.id)??(mediaPath(a)+(mp?':'+mp+'mp':'')))+(scope?':w'+scope:''));
+    if(a.kind==='image')pins.push('none');
+  }
+  const keyframes=s.keyframes??[],usedFrames=new Set();
+  if(!Array.isArray(keyframes)||keyframes.length&&s.mode==='still')fail('中間キーフレームは動画用です。');
+  for(const {id,frame} of keyframes){
+    const a=lookup(id);
+    if(a.kind!=='image'||!Number.isSafeInteger(frame)||frame<0||frame>=s.frames||usedFrames.has(frame)||frame===0&&endpointImage(s,'first')||frame===s.frames-1&&endpointImage(s,'last'))
+      fail('中間キーフレームの画像とフレーム位置を確認してください。');
+    usedFrames.add(frame);
+    args.push('--ref',prepared.keyframes?.get(id)||mediaPath(a));
+    pins.push(String(frame));
+  }
+  if(keyframes.length)args.push('--pins',pins.join(','));
+  if(s.refmods!==undefined&&!Array.isArray(s.refmods))fail('RefModの設定を確認してください。');
+  for(const {file,strength=1,copies=1} of s.refmods||[]){
+    if(!Number.isFinite(strength)||strength<0||strength>1||!Number.isInteger(copies)||copies<1||copies>10)
+      fail('RefModの強度と複製数を確認してください。');
+    args.push('--refmod',weight(library,'refmods',file)+':'+strength+':'+copies);
+  }
+  if(s.edit){
+    const {source,mask,denoise=.65,facefix=false,keepAudio=false}=s.edit,job=completedOutput(source),asset=lookup(mask);
+    if(!['image','video'].includes(asset.kind)||s.mode==='still'&&(job.shot.mode!=='still'||asset.kind!=='image')||
+       s.mode!=='still'&&job.shot.mode==='still'||!Number.isFinite(denoise)||denoise<0||denoise>1)
+      fail('部分再生成の素材と強度を確認してください。');
+    if(usesSteppe(s)||facefix&&(endpointImage(s,'first')||endpointImage(s,'last')||keyframes.length))
+      fail('部分再生成のSteppe、またはFaceFixのキーフレームをオフにしてください。');
+    args.push('--canvas',resultPath(job),'--mask',mediaPath(asset),'--denoise',String(denoise));
+    if(facefix)args.push('--facefix','on');
+    if(keepAudio&&s.mode!=='still')args.push('--audio','forced','--audio',resultPath(job));
   }
   const components={...(s.engineConfig?.components??preferences.components)};
   if(components.videoVae){
@@ -439,13 +579,13 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   if(dwd||long){
     for(const [role,field] of Object.entries(presetComponentFields))if(selected[field])components[role]=selected[field];
   }
-  if(dwd)args.push('--dwd-adapter',adapterWeight(library,selected.adapter||components['dwd-adapter']||dwdAdapter));
+  if(dwd)args.push('--dwd-adapter',adapterWeight(library,dwdAdapterFor(s)));
   const encoders=path.join(library,'text_encoders');
   if(nativeBlackwell!==false&&!components['text-encoder']&&fs.existsSync(runtimeFor(s.engineConfig?.standardEngine))&&
       fs.statSync(path.join(encoders,nvfp4TextEncoder),{throwIfNoEntry:false})?.isFile()){
     components['text-encoder']=nvfp4TextEncoder;
   }
-  for(const [key,group] of Object.entries(roles))if(components[key]&&usesComponent(s,key)){
+  for(const [key,group] of Object.entries(roles))if(key!=='dwd-adapter'&&components[key]&&usesComponent(s,key)){
     const file=weight(library,group,components[key]);
     args.push('--'+key,file);
     if(key==='text-encoder'&&isNvfp4TextEncoder(file))args.push('--quant','text=nvfp4a8');
@@ -454,7 +594,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   else if(!dwd&&!components['video-vae-decode']&&!components['video-vae'])args.push('--quant','vae-video-dec=int8');
   if(s.mode!=='still'){integer(s.crf??16,0,51,'CRF');args.push('--crf',String(s.crf??16));}
   // Tela rejects an empty argument and strips whitespace from @files. A literal space supplies no prompt text.
-  const prompt=s.prompt.trim()?'@'+path.join(dir,'prompt.txt'):' ';
+  const prompt=renderPrompt(s).trim()?'@'+path.join(dir,'prompt.txt'):' ';
   return [...args,'--prompt',prompt,'-o',path.join(dir,s.mode==='still'?'result.png':'result.mp4')];
 }
 async function mediaDimensions(a,signal){
@@ -508,9 +648,12 @@ async function paddedInputs(s,frame,dir,signal,temporary){
     await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',mediaPath(asset),'-vf',filter,'-frames:v','1',file],{windowsHide:true,signal});
     return file;
   }
-  if(s.mode==='fl'){
-    for(const key of ['first','last'])if(s[key])prepared[key]=await prepare(lookup(s[key]),'render-'+key);
-  }else if(s.mode==='ref'){
+  for(const key of ['first','last'])if(endpointImage(s,key))prepared[key]=await prepare(lookup(endpointImage(s,key)),'render-'+key);
+  if(s.keyframes?.length){
+    prepared.keyframes=new Map();
+    for(const {id} of s.keyframes)if(!prepared.keyframes.has(id))prepared.keyframes.set(id,await prepare(lookup(id),'render-pin-'+prepared.keyframes.size));
+  }
+  if(s.mode==='ref'){
     for(const [index,id] of s.refs.entries()){
       const asset=lookup(id);
       // Explicit MP and differently framed references keep Tela's independent sizing.
@@ -561,8 +704,10 @@ function renderRequest(raw){
   s.seed=renderSeed(s.seed);
   s.prompt??='';
   if(typeof s.prompt!=='string')fail('プロンプトは文字列で指定してください。');
+  if(s.windowPrompt!==undefined&&typeof s.windowPrompt!=='string')fail('プロンプトは文字列で指定してください。');
   if(pausedPreset(s))fail('この旧生成方式は保留中です。');
   s.schedule=scheduleFor(s);
+  if(s.schedule==='custom')s.steps=sigmaKnots(s.customSigmas).length-1;
   const fixedSteps=fixedScheduleSteps(s.schedule);
   if(fixedSteps&&s.steps!==fixedSteps)fail('ステップ数と選択したスケジュールの長さを合わせてください。');
   if(s.mode!=='still'&&s.requestedSeconds!=null){
@@ -604,7 +749,7 @@ async function enqueue(shots) {
       ...(steppeFile?{upscale:{file:steppeFile,resolvedFile:fs.realpathSync(steppeFile)}}:{})};
   }));
   for(const j of batch){
-    fs.mkdirSync(jobDir(j.id)); fs.writeFileSync(path.join(jobDir(j.id),'prompt.txt'),j.shot.prompt,'utf8');
+    fs.mkdirSync(jobDir(j.id)); fs.writeFileSync(path.join(jobDir(j.id),'prompt.txt'),renderPrompt(j.shot),'utf8');
     if(j.shot.negative?.trim())fs.writeFileSync(path.join(jobDir(j.id),'negative.txt'),j.shot.negative,'utf8');
     j.progress=preferences.progress||'steps';jobSave(j); jobs.set(j.id,j);
   }
@@ -705,7 +850,8 @@ async function run(){
           current={id:j.id,cancel:()=>controller.abort()};
           j.request=plan.body;j.args=['serve',...plan.options];jobSave(j);
           j.resident=await resident.render(plan,j.shot.engineConfig.modelRoot,controller.signal,
-            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,env,true);
+            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,env,true,
+            progress=>{j.apiProgress=progress;});
           j.args=j.resident.args;
         }else{
           if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args,env);jobSave(j);}
@@ -755,7 +901,7 @@ async function run(){
           if(j.state==='done')j.componentFiles=snapshotLoggedComponents(j.resident?.componentFiles??j.componentFiles,report);
           if(j.resident){
             j.observed.model||=j.resident.model;j.observed.lora||=j.resident.lora;
-            j.observed.gpu=j.resident.gpu;j.observed.renderMs=j.resident.result.wall_ms;
+            j.observed.gpu=j.resident.gpu;j.observed.renderMs=j.resident.result.wall_ms??j.observed.renderMs;
           }
           if(j.state==='done')j.attention=nativeAttentionResult(j.shot,report,j.observed.gpu,attentionPlan,j.resident?.version??j.observed.version);
         }
@@ -805,11 +951,11 @@ function summary(j){
   const s=j.shot;
   const dwd=s.schedule===dwdSchedule,x2=s.schedule===x2Schedule,oldComfy=j.backend==='comfy';
   const long=s.schedule===longSchedule, weights=dwd||x2||long?presetValues(s).weights??{}:{};
-  const model=oldComfy?j.comfy?.weights.model??weights.model??(dwd?dwdModel:long?longModel:x2Weights.model):dwd?weights.model||dwdNativeModel:x2?weights.model||x2Weights.model:long?weights.model||longModel:s.model;
-  const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd||long?dwdAdapter:x2Weights.adapter):dwd?weights.adapter||s.engineConfig?.components?.['dwd-adapter']||dwdAdapter:x2?weights.adapter||x2Weights.adapter:long?weights.adapter||dwdAdapter:s.lora;
+  const model=oldComfy?j.comfy?.weights.model??weights.model??(dwd?dwdModel:long?longModel:x2Weights.model):dwd?dwdCheckpoint(s):x2?weights.model||x2Weights.model:long?weights.model||longModel:s.model;
+  const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd||long?dwdAdapter:x2Weights.adapter):dwd?dwdAdapterFor(s):x2?weights.adapter||x2Weights.adapter:long?weights.adapter||dwdAdapter:s.lora;
   const continuation=standardWindows(s)||long||x2&&j.continuation?longLabel(j.continuation??s.presetSettings?.longBackend??longBackendFor(s)):dwd?longLabel(j.continuation??'none'):undefined;
   const outputAvailable=j.state==='done'?resultAvailable(j):undefined;
-  return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
+  return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,apiProgress:j.apiProgress,exported:j.exported,exportError:j.exportError};
 }
 function engineSelection(assets=runtimeStatus(dataRoot)){
   const options=engineChoices.map(id=>{
@@ -837,7 +983,7 @@ const server=http.createServer(async(req,res)=>{
       return reply({assets,tools,toolInfo:{node,...toolInfo},vcRuntime:vcRuntimeStatus(),engine:selection.id,defaultEngine,
         engineOptions:selection.options,driverCuda:selection.driverCuda,featureEngine:featureRuntimeFor(selection.id,assets),
         engineReady:selection.options.some(option=>option.id===selection.id&&option.ready),
-        models:availableModels(setupLibrary),modelRoot:setupLibrary,operation:setup.active||null});
+        models:availableModels(setupLibrary,localModelDownloads),modelRoot:setupLibrary,operation:setup.active||null});
     }
     if(post&&p==='/api/setup/vc-runtime')return reply(await installVcRuntime());
     if(!post&&p==='/api/setup/engine')return reply(engineSelection());
@@ -852,6 +998,13 @@ const server=http.createServer(async(req,res)=>{
     }
     if(post&&p==='/api/setup/plan'){const {assets,offline,modelIds,modelRoot,repair}=await jsonBody(req);return reply(setup.plan(assets,offline,modelIds,modelIds?.length&&modelRoot?directory(relocateModelPath(modelRoot,preferences.retiredModelRoots,models)):preferences.modelRoot||models,repair===true));}
     if(post&&p==='/api/setup/apply')return reply(setup.apply((await jsonBody(req)).planId));
+    if(post&&p==='/api/setup/remove-download'){
+      const {id,modelRoot,kind}=await jsonBody(req);
+      const library=directory(relocateModelPath(modelRoot,preferences.retiredModelRoots,models));
+      const checkQueue=()=>{if(queueBusy())fail('生成キューが空になってから保存済みファイルを削除してください。',409);};
+      if(kind==='complete')checkQueue();
+      return reply(await setup.removeModelDownload(id,library,kind,checkQueue));
+    }
     const setupOp=/^\/api\/setup\/operations\/([a-f0-9-]{36})(\/cancel)?$/.exec(p);
     if(setupOp){const op=setup.operations.get(setupOp[1]);if(!op)fail('Setup operation not found',404);
       if(post&&setupOp[2])setup.cancel(op.id);else if(post||setupOp[2])fail('Method',405);return reply(op);}
@@ -878,7 +1031,7 @@ const server=http.createServer(async(req,res)=>{
     if(post&&p==='/api/scan'){
       const {folder}=await jsonBody(req),dir=directory(relocateModelPath(folder,preferences.retiredModelRoots,models));
       const sizes={},groups={};
-      for(const group of ['diffusion_models','loras','text_encoders','vae','adapters']){
+      for(const group of ['diffusion_models','loras','text_encoders','vae','adapters','refmods']){
         sizes[group]=Object.create(null);
         groups[group]=scan(dir,group,sizes[group]);
       }
@@ -921,6 +1074,13 @@ const server=http.createServer(async(req,res)=>{
     if(!post&&p==='/api/jobs')return reply([...jobs.values()].reverse().sort((a,b)=>b.created-a.created).map(summary));
     if(post&&p==='/api/sequence')return reply(sequence(await jsonBody(req)));
     if(post&&p==='/api/jobs')return reply(await enqueue(await jsonBody(req)));
+    if(post&&p==='/api/last-frame')return reply(await previousFrame((await jsonBody(req)).id));
+    if(post&&p==='/api/refmod')return reply(await bakeRefMod(await jsonBody(req)));
+    if(post&&p==='/api/guide-audio'){
+      const {ids}=await jsonBody(req);
+      if(!Array.isArray(ids))fail('参照素材を確認してください。');
+      return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await guideHasAudio(id)]))));
+    }
     if(post&&p==='/api/compare-videos')return reply(await compareVideos(root,jobs,await jsonBody(req),j=>({directory:j.outputName?j.outputDir:legacyJobs.has(j.id)?outputs:jobStorage,file:resultPath(j)})));
     if(post&&p==='/api/media'){
       const name=path.basename(u.searchParams.get('name')||''), ext=path.extname(name).toLowerCase();
@@ -934,7 +1094,7 @@ const server=http.createServer(async(req,res)=>{
     const [,section,id,action]=p.split('/');
     if(post&&section==='media'&&action==='delete'){
       const a=lookup(id);
-      const used=[...jobs.values()].filter(j=>[j.shot.first,j.shot.last,j.shot.sound,j.shot.mask,...(j.shot.refs||[])].includes(id));
+      const used=[...jobs.values()].filter(j=>[j.shot.first,j.shot.last,j.shot.sound,j.shot.mask,j.shot.edit?.mask,...(j.shot.refs||[]),...(j.shot.keyframes||[]).map(key=>key.id)].includes(id));
       if(used.length)fail('生成履歴で使用中です。プロジェクトの素材棚から外せます。',409);
       // Removing the index first prevents a failed file operation leaving a selectable broken asset.
       const metadata=path.join(media,id+'.json');

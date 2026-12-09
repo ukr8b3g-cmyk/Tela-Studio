@@ -84,6 +84,7 @@ body.h3ez-studio .ez-timeline{display:grid;grid-template-columns:minmax(0,1fr) a
 
 /* Put the base shot settings in reading order and keep advanced settings collapsed. */
 .modelPresetRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:end}
+.generationPresetRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
 .promptSettings{display:grid;gap:4px}
 .promptHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
 body.h3ez-studio #negativePromptButton{min-height:26px;padding:2px 7px;font-size:12px}
@@ -203,3 +204,8 @@ body.h3ez-studio #generationError:not(:popover-open){display:none}
 #sizePanel .aspectRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #sizePanel #aspectSource{min-width:0;flex:1}
 #residentInfo #quickBackend{width:100%;margin-top:4px}
+.keyframeMarker{position:absolute;width:8px;height:8px;top:5px;transform:translateX(-50%) rotate(45deg);background:var(--accent);border:1px solid #171a24;border-radius:1px;z-index:1}
+.refmodRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(52px,65px) minmax(52px,65px) auto;align-items:end;gap:5px;margin-bottom:5px}
+#pinRows .section{justify-content:space-between}
+#windowSettings .settingGrid,#speedSettings .settingGrid{margin-block:6px}
+#refModSources{min-height:6em}

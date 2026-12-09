@@ -7,6 +7,7 @@
 /outputs/
 /.jobs/
 /studio-settings.json
+/studio-local-presets.json
 /tools/
 /X2/
 *.log
