@@ -112,6 +112,10 @@ body.h3ez-studio #negativePromptButton{min-height:26px;padding:2px 7px;font-size
 #sizeDetailsButton[aria-expanded="true"]>span{transform:rotate(90deg)}
 #sizeBrief{white-space:nowrap;font-variant-numeric:tabular-nums}
 #pixelSettings{display:grid;grid-column:1/-1;gap:6px}
+#steppeField,#steppeSummary{grid-column:1/-1}
+#steppeField{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#steppeSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+#steppeDims{font-size:12px;color:#c4ccdc;font-variant-numeric:tabular-nums}
 .durationCaption{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
 .durationCaption label{white-space:nowrap}
 #durationActual{white-space:nowrap;font-variant-numeric:tabular-nums}

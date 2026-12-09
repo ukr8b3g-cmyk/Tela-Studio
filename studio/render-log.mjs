@@ -11,6 +11,7 @@ export function inspectRenderLog(text){
   const phase = phases.findLastIndex(([,pattern])=>pattern.test(text));
   const seconds = capture(/total=([\d.]+)s/);
   const codec = /\bcodec_opsd\b[^\r\n]*?gaze_ms=([\d.]+) sheet=(\d+)\/(\d+) guide=(\d+)\/(\d+) text=(\d+) total_rows=(\d+)/.exec(text);
+  const steppe=/\bsteppe\s+steps=(\d+) input=(\d+)x(\d+) output=(\d+)x(\d+) ms=([\d.]+)/.exec(text);
   return {
     model:capture(/\bweights[ \t]+(.+?) *\|/) || capture(/loaded_checkpoint (.+)/),
     lora:capture(/\bLoRAs[ \t]+([^\r\n]+)/),
@@ -19,6 +20,7 @@ export function inspectRenderLog(text){
     gpu:capture(/\bgpu[ \t]+([^\r\n]+)/),
     renderMs:seconds?Math.round(Number(seconds)*1000):null,
     codecOpsd:codec?{gazeMs:+codec[1],imageKept:+codec[2],imageTotal:+codec[3],guideKept:+codec[4],guideTotal:+codec[5],promptRows:+codec[6],totalRows:+codec[7]}:undefined,
+    steppe:steppe?{steps:+steppe[1],input:[+steppe[2],+steppe[3]],decoded:[+steppe[4],+steppe[5]],elapsedMs:+steppe[6]}:undefined,
     phase:phase+1, label:phases[phase][0], phases:phases.length
   };
 }
@@ -85,6 +87,7 @@ export function captureHud(stream,write,update){
     if(/\bgpu[ \t]+.*\(sm_|spark_fallback=dense|\bcontext_window\b|\bsfumato\s*-\s*tela v|\battention[ \t]+(?:Spark fidelity|dense|execution_step=)/.test(line)){write(line);return;}
     if(/^model (?:text_encoder|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=/.test(line)){write(line);return;}
     if(/\bdecode (?:image_vae|video_vae|dwd_head):|\bcache prompt=(?:hit|miss)\b|\btext_encoder prefix=/.test(line)){write(line);return;}
+    if(/^steppe\s+steps=/.test(line)){write(line);return;}
     if(/^(compute|vram|loading|calibrat|sfumato|rendering|encode\s|decode\s|✓)/i.test(line))return;
     if(/(?:\[tela|error|fail|tela:|saved |loaded|LoRAs|weights\s|render\s+render|stages )/i.test(line))write(line);
   }

@@ -149,7 +149,7 @@ export class RuntimeSetup {
         const downloads=path.join(runtime,'downloads');
         await fsp.mkdir(downloads,{recursive:true});
         const disk=await fsp.statfs(runtime);
-        const cached=path.join(downloads,p.archive);
+        const cached=path.join(downloads,p.cacheName||p.archive);
         if(disk.bavail*disk.bsize<(p.unpackedBytes||0)+(plan.offline||fs.existsSync(cached)?0:p.bytes))throw Error('Insufficient disk space: '+runtime);
         const bundled=path.join(setupDir,'bundles',p.archive);
         const archive=p.bundled&&isFile(bundled)?bundled:plan.offline?path.join(plan.offline,p.archive):cached;

@@ -1,20 +1,37 @@
 # Tela Studio · Experimental
 
-[日本語](#日本語) · [Download v0.1.0-beta.6 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6)
+[日本語](#日本語) · [Download v0.1.0-beta.7 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.7)
 
 Tela Studio is a local editor for generating MiniMax H3 video with sound. It runs the [Tela engine](https://github.com/sfumato-ai/tela) directly. ComfyUI is unnecessary for this workflow.
 
 <img src="docs/screenshots/studio-overview.jpg" width="760" alt="Tela Studio with a starting image and prompt">
+
+## Ref2VA benchmark · Full Tokens vs CodecOPSD
+
+| Reference tokens | Run 1 | Run 2 | Run 3 | Mean generation time | Mean peak VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full Tokens | 153.09 s | 152.36 s | 152.96 s | 152.80 s | 15.20 GiB |
+| CodecOPSD | 121.95 s | 121.23 s | 121.77 s | **121.65 s** | **14.92 GiB** |
+
+[<img src="docs/benchmarks/ref2va-codecopsd-0518/comparison.jpg" width="360" alt="Play the Full Tokens and CodecOPSD comparison with audio">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.7/docs/benchmarks/ref2va-codecopsd-0518/comparison.mp4)
+
+Click the thumbnail to play with sound. Full Tokens is on the left and CodecOPSD is on the right. The video plays each side’s audio in that order. CodecOPSD saved **31.16 seconds (20.4%)** on average. The mean VRAM peak was 0.28 GiB lower, and the ranges overlapped. Each mode produced the same decoded video and audio in all three warm runs. Both modes spoke the requested line. Speech recognition estimated the last word at 3.76 s for Full Tokens and 3.86 s for CodecOPSD in these clips.
+
+**Test PC** · GeForce RTX 5060 Ti 16 GB · Ryzen 9 3900X · 64 GiB RAM · Windows 11 Pro 26H2, build 26300.9974 · NVIDIA driver 616.92.
+
+**Generation conditions** · Tela v0.5.18 cu134 in `tela serve`, using the same Steppe/CodecOPSD-capable binary for both modes. Ref2VA INT8 ConvRot, Ref2VA Pika H3 Flex LoRA (branch, strength 1), LCM/6 steps, CFG 1, Shift 12/3, Dense attention, Auto VRAM budget, and seed 42. NVFP4 AWQ text encoder, INT8 ConvRot video VAE, and FP32 audio VAE. The two modes shared the reference image, silent guide video, prompt, generated-speech filter and added BGM. CodecOPSD adds the reference LoRA and keeps 2,286 of the 9,324 guide tokens.
+
+The saved MP4 is **672 × 882, 124 frames at 24 fps (5.17 s)**. Tela renders at 672 × 896 internally. After one warm-up per mode, we measured three runs on the same worker with the same conditioning inputs cached. Time covers job start through MP4 save. BGM is mixed afterward. Peak VRAM is the highest whole-GPU sample in each run, read every 250 ms. [Raw trial values and settings](docs/benchmarks/ref2va-codecopsd-0518/measurements.json) · [Prompt](docs/benchmarks/ref2va-codecopsd-0518/prompt.txt).
 
 ## CodecOPSD and speech audio
 
 ### Set up CodecOPSD
 
 1. Add a guide video and a reference image as **References**. Select a Ref2VA checkpoint. In **Generation Settings → Reference Tokens**, choose **CodecOPSD**.
-2. On first use, Studio offers to download missing components. Check the sizes and destinations, then select **Download**. The add-on is a Windows x64 experimental build of Tela v0.5.8 for **RTX 50 (sm_120)**. It uses the CUDA 12.8 libraries from the standard Tela v0.5.8 installation. The optional **2.62 GB** reference LoRA goes in `loras/` under the shot’s model folder.
-3. Studio selects the CodecOPSD runtime after setup. An existing compatible reference LoRA can be selected under **Reference LoRA**. A single copy of `codecopsd_minimax_h3_ref2va.safetensors` in the library can be selected automatically. Keep the usual Ref2VA Pika LoRA for the six-step workflow. The setup button reopens the download review at any time.
+2. On first use, Studio offers to install missing components. The Steppe and CodecOPSD build uses Tela v0.5.18 and the same CUDA variant selected for standard generation. The **2.62 GB** reference LoRA is downloaded when needed and goes in `loras/` under the shot’s model folder.
+3. Studio selects the CodecOPSD runtime for shots using CodecOPSD. An existing compatible reference LoRA can be selected under **Reference LoRA**. A single copy of `codecopsd_minimax_h3_ref2va.safetensors` in the library can be selected automatically. Keep the usual Ref2VA Pika LoRA for the six-step workflow. The setup button reopens the download review at any time.
 
-CodecOPSD reduces the reference tokens Tela processes. In our test with one photo and one guide video, the guide went from **9,324 to 2,286 tokens**. On the RTX 5060 Ti 16 GB system below, three warm runs averaged **113.31 → 85.37 seconds** from generation start to MP4 save. **History** records the selected LoRA and observed token counts. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine and corresponding source](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6)
+Use **Reference Tokens → All** to run the same shot with all tokens. **History → Details** records the selected reference LoRA and the measured token counts when CodecOPSD is active. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine source and licenses](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.7)
 
 ### Clarify generated speech
 
@@ -22,7 +39,7 @@ Under **Generation Settings → Audio**, choose **Generated Audio (Speech)** to 
 
 **Listen before → after.** The two clips use the same Ref2VA checkpoint, Pika LCM six-step settings, prompt, seed `42`, and a silent guide video. Both are 676 × 888 at 24 fps, 5.17 seconds. The comparison is level-matched to about −23 LUFS. Energy in the 2–4 kHz band went from **2.13% to 6.84%** in this clip. [Play the level-matched comparison](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.6/docs/benchmarks/codecopsd-speech/listen-before-after.mp3) · [Lossless audio and videos](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6#speech-comparison)
 
-## Starting-image benchmark (0.6 MP)
+## Earlier starting-image benchmark (0.6 MP)
 
 **Test system** NVIDIA GeForce RTX 5060 Ti 16 GB, AMD Ryzen 9 3900X, 64 GiB RAM, Windows 11 Pro build 26300, driver 616.92, Tela v0.5.8.
 
@@ -48,11 +65,11 @@ Both models kept the window frame and menu board stable through the sampled endi
 
 ## 1. Start and set up
 
-1. Extract `Tela-Studio-v0.1.0-beta.6-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
-2. Open **Settings → Runtime setup**. Install **Tela v0.5.8** and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
+1. Extract `Tela-Studio-v0.1.0-beta.7-win-x64.zip` into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+2. Open **Settings → Runtime setup**. Install **Tela v0.5.18**, leave **CUDA** on **Auto** or select **cu134** or **cu128**, and run **Set up video tools** if FFmpeg or FFprobe is missing. If Visual C++ x64 is missing, the same panel opens the official Microsoft installer.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
-Use Windows x64 and an NVIDIA driver compatible with the CUDA 12.8 build. The official Tela archive includes the tokenizer and loads it automatically. [Tela v0.5.8](https://github.com/sfumato-ai/tela/releases/tag/v0.5.8)
+On Windows x64, Studio selects cu134 for NVIDIA drivers reporting CUDA 13 or later, and cu128 otherwise. Install a compatible NVIDIA driver. Tela includes the tokenizer and loads it automatically. [Tela v0.5.18](https://github.com/sfumato-ai/tela/releases/tag/v0.5.18)
 
 ## 2. Prepare the model files
 
@@ -78,27 +95,46 @@ If you already have a compatible file, use **Browse** to select it or place a sy
 
 For long videos, **Smooth Segment Joins** blends overlapping generation segments to reduce abrupt changes in motion and audio. See the checkbox’s hover help.
 
-### Verified configuration
+### Example verified with Tela v0.5.8
 
 Ref2VA INT8 ConvRot and the Ref2VA Pika LoRA completed an audio/video render on Windows with **Tela v0.5.8** and an **RTX 5060 Ti 16 GB**. The LCM run used six Pika steps, Shift 12/3, the NVFP4 text encoder, Video VAE INT8 ConvRot and the FP32 Audio VAE. The saved MP4 was **676 × 888, 124 frames at 24 fps, 5.17 seconds, with 32 kHz stereo AAC**. The local Video VAE weighed 3.17 GB. The table links to the 2.81 GB build distributed by Comfy-Org. The generated audio was checked in the saved clip.
 
-[Example prompt](examples/first-shot.txt) · [Tela model and sampler documentation](https://github.com/sfumato-ai/tela/blob/v0.5.8/docs/cli.md)
+[Example prompt](examples/first-shot.txt) · [Tela model and sampler documentation](https://github.com/sfumato-ai/tela/blob/v0.5.18/docs/cli.md)
 
 ---
 
 ## 日本語
 
+[English](#tela-studio--experimental) · [Windows x64版 v0.1.0-beta.7](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.7)
+
 Tela Studioは、MiniMax H3で音声付き動画を作るローカル編集アプリです。[Tela](https://github.com/sfumato-ai/tela)で直接生成します。この手順にComfyUIは不要です。
+
+### Ref2VAの比較 · 全トークンとCodecOPSD
+
+| 参照トークン | 1回目 | 2回目 | 3回目 | 平均生成時間 | 平均ピークVRAM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 全トークン | 153.09秒 | 152.36秒 | 152.96秒 | 152.80秒 | 15.20 GiB |
+| CodecOPSD | 121.95秒 | 121.23秒 | 121.77秒 | **121.65秒** | **14.92 GiB** |
+
+[<img src="docs/benchmarks/ref2va-codecopsd-0518/comparison.jpg" width="360" alt="全トークンとCodecOPSDの音声付き比較を再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.7/docs/benchmarks/ref2va-codecopsd-0518/comparison.mp4)
+
+サムネイルをクリックすると音声付きで再生します。左が全トークン、右がCodecOPSDで、音声も左、右の順に流れます。CodecOPSDは平均で **31.16秒（20.4%）短縮**しました。平均ピークVRAMは0.28 GiB下がり、試行ごとの測定範囲は重なっています。各方式で常駐後の3本の映像と音声が一致し、両方式で指定の台詞を確認しました。この動画で音声認識が推定した発話終了は全トークンが3.76秒、CodecOPSDが3.86秒でした。
+
+**計測PC** · GeForce RTX 5060 Ti 16 GB · Ryzen 9 3900X · RAM 64 GiB · Windows 11 Pro 26H2（ビルド26300.9974） · NVIDIAドライバー616.92。
+
+**生成条件** · Tela v0.5.18 cu134の `tela serve`。両方式とも比較用に同じSteppe・CodecOPSD対応バイナリを使用。Ref2VA INT8 ConvRot、Ref2VA用 Pika H3 Flex LoRA（branch、強度1）、LCM・6ステップ、CFG 1、Shift 12/3、Dense Attention、VRAM予算は自動、シード42。テキストエンコーダーはNVFP4 AWQ、動画VAEはINT8 ConvRot、音声VAEはFP32。参照画像、無音のガイド動画、プロンプト、生成音声の発話補正、後から重ねたBGMは共通です。CodecOPSDでは参照専用LoRAが加わり、ガイド動画の9,324トークンのうち2,286を使いました。
+
+保存したMP4は **672 × 882、24 fps・124フレーム（5.17秒）** です。内部生成は672 × 896です。各方式で1本ウォームアップし、同じプロセスで参照素材とプロンプトのキャッシュが効いた状態の3本を計測しました。時間はジョブ開始からMP4保存までで、BGMは保存後に重ねています。ピークVRAMは250 ms間隔で測ったGPU全体の最大値です。 [全試行の数値と設定](docs/benchmarks/ref2va-codecopsd-0518/measurements.json) · [プロンプト](docs/benchmarks/ref2va-codecopsd-0518/prompt.txt)。
 
 ### CodecOPSDと発話向け音声
 
 #### CodecOPSDを使う
 
 1. **参照素材**にガイド動画と参照画像を追加し、Ref2VAチェックポイントを選びます。**生成設定 → 参照トークン**で **CodecOPSD** を選びます。
-2. 初回は、足りないファイルのダウンロード確認が表示されます。容量と保存先を見て、**ダウンロード**を押します。専用エンジンは **RTX 50（sm_120）向け**のWindows x64実験ビルドです。通常版Tela v0.5.8のCUDA 12.8ライブラリを再利用します。専用の参照LoRA（**2.62 GB**）は、ショットのモデルフォルダー内の `loras/` に保存します。
-3. セットアップ後はCodecOPSD版に切り替わります。手元に互換LoRAがあれば **参照LoRA** で指定できます。ライブラリ内に `codecopsd_minimax_h3_ref2va.safetensors` が1本あれば自動で選ばれます。Pika 6ステップで生成する場合は通常のRef2VA用Pika LoRAも使います。確認画面は **セットアップ…** から開き直せます。
+2. 初回は、不足しているファイルの導入確認が表示されます。Steppe・CodecOPSD対応版はTela v0.5.18を使い、通常生成のCUDA選択に連動します。専用の参照LoRA（**2.62 GB**）は必要に応じて取得し、ショットのモデルフォルダー内の `loras/` に保存します。
+3. CodecOPSDを選んだショットは、セットアップ済みの対応エンジンで実行されます。手元に互換LoRAがあれば **参照LoRA** で指定できます。ライブラリ内に `codecopsd_minimax_h3_ref2va.safetensors` が1本あれば自動で選ばれます。Pika 6ステップで生成する場合は通常のRef2VA用Pika LoRAも使います。確認画面は **セットアップ…** から開き直せます。
 
-CodecOPSDは、Telaが処理する参照トークンを減らします。写真1枚とガイド動画1本で、ガイド動画のトークンは **9,324 → 2,286** に減りました。下記のRTX 5060 Ti 16 GB環境で、常駐後3本の平均は生成開始からMP4保存まで **113.31 → 85.37秒** でした。**履歴**で使用したLoRAと実行時のトークン数を確認できます。[CodecOPSDの実装](https://github.com/Kiteretsu77/CodecOPSD) · [専用LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [エンジンと対応ソース](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6)
+**参照トークン → すべて**で、同じショットを全トークンに切り替えられます。CodecOPSDを使った場合は**履歴 → 詳細**に、参照専用LoRAと実際のトークン数が残ります。 [CodecOPSDの開発元](https://github.com/Kiteretsu77/CodecOPSD) · [参照専用LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [エンジンのソースとライセンス](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.7)
 
 #### 生成した声を明瞭にする
 
@@ -106,7 +142,7 @@ CodecOPSDは、Telaが処理する参照トークンを減らします。写真1
 
 **試聴は補正前 → 補正後の順です。** 同じRef2VAモデル、LCM＋Pika 6ステップ、プロンプト、seed `42`、無音のガイド動画で、676 × 888・24 fps・5.17秒を生成しました。試聴音量は約−23 LUFSに揃えています。この作例では声の輪郭に関わる2〜4 kHzの比率が **2.13% → 6.84%** に増えました。[同じ音量で聴き比べる](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.6/docs/benchmarks/codecopsd-speech/listen-before-after.mp3) · [WAVと動画](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6#speech-comparison)
 
-### 開始画像からの生成比較（0.6 MP）
+### これまでの開始画像からの生成比較（0.6 MP）
 
 **計測環境** NVIDIA GeForce RTX 5060 Ti 16 GB、AMD Ryzen 9 3900X、RAM 64 GiB、Windows 11 Pro（ビルド 26300）、ドライバー 616.92、Tela v0.5.8。
 
@@ -132,11 +168,11 @@ FL2VAとRef2VAの両方で、同じ写真を **開始画像** の枠に置き、
 
 ### 1. 起動と自動セットアップ
 
-1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.6)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
-2. **設定 → 実行環境のセットアップ** で **Tela v0.5.8** を導入します。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
+1. [Windows x64用のZIP](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.7)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+2. **設定 → 実行環境のセットアップ**で **Tela v0.5.18** を導入します。CUDAは **自動・cu134・cu128** から選べます。FFmpegまたはFFprobeが未検出なら **動画ツールをセットアップ** を押します。Visual C++ x64が未導入の場合は、同じ画面からMicrosoftの公式インストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
-Windows x64とCUDA 12.8版に対応したNVIDIAドライバーを使います。トークナイザーは公式Telaに同梱され、自動で読み込まれます。 [Tela v0.5.8](https://github.com/sfumato-ai/tela/releases/tag/v0.5.8)
+Windows x64で、NVIDIAドライバーの対応CUDAが13以上ならcu134、それ以外はcu128を自動で選びます。対応するNVIDIAドライバーが必要です。トークナイザーはTelaが自動で読み込みます。[Tela v0.5.18](https://github.com/sfumato-ai/tela/releases/tag/v0.5.18)
 
 ### 2. モデルファイルの準備
 
@@ -162,8 +198,8 @@ Windows x64とCUDA 12.8版に対応したNVIDIAドライバーを使います。
 
 長尺動画で分割生成する場合は、**区間の継ぎ目補正** で前後の映像と音声をなじませます。詳しくはチェック欄にマウスを重ねると表示されます。
 
-#### 動作確認した構成
+#### Tela v0.5.8で動作確認した作例
 
 Windowsと **RTX 5060 Ti 16 GB** で、**Tela v0.5.8**、Ref2VA INT8 ConvRot、Ref2VA用Pika LoRAの生成と保存を確認しました。LCMの6ステップ、Shift 12/3、NVFP4テキストエンコーダー、INT8 ConvRot動画VAE、FP32音声VAEを使用。出力は **676 × 888、24 fps・124フレーム、5.17秒、32 kHzステレオAAC** でした。検証時の動画VAEは3.17 GBで、表のリンクはComfy-Org配布の2.81 GB版です。保存した動画で生成音声を確認しました。
 
-[作例プロンプト](examples/first-shot.txt) · [Telaのモデル・サンプラー仕様](https://github.com/sfumato-ai/tela/blob/v0.5.8/docs/cli.md)
+[作例プロンプト](examples/first-shot.txt) · [Telaのモデル・サンプラー仕様](https://github.com/sfumato-ai/tela/blob/v0.5.18/docs/cli.md)

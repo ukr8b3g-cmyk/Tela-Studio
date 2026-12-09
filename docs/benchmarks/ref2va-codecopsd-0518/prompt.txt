@@ -1,0 +1,15 @@
+subject_definitions:
+<Subject 1>: The café attendant in <Picture 1>, with the same face, uniform and heart hand gesture.
+
+summary:
+[reference generation] A welcoming five-second greeting in the same warmly lit café.
+
+retention_analysis:
+<Subject 1> (throughout [Shot 1]): fully preserve the face, white headpiece, burgundy bow and heart-shaped hands from <Picture 1>. Use <Video 1> as visual guidance for gentle eye and head movement and stable framing.
+
+detailed_description:
+[Shot 1] In one uninterrupted eye-level close-up, the café attendant holds a heart shape with both hands just below her chin. She looks straight into the camera, blinks, then says warmly and clearly at a natural conversational pace: <d>[Japanese] いらっしゃいませ。どうぞ、ごゆっくり。</d> Her lips and jaw move in sync with every syllable. She slightly nods and settles into a small smile near the end. Her fingertips stay together. Keep both hands in view, preserve her face, white headpiece and burgundy bow, and hold the camera and background steady.
+
+overall_soundscape: A clear foreground Japanese speaking voice, recorded close to the camera. Quiet natural café room tone and one distant cup clink. No other intelligible voices.
+
+non_diegetic_music: N/A

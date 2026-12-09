@@ -1,0 +1,256 @@
+{
+  "schemaVersion": 1,
+  "telaVersion": "0.5.18",
+  "cuda": "cu134",
+  "backend": "serve",
+  "enhancedEngineInBothModes": true,
+  "localPc": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "gpuMemoryGB": 16,
+    "cpu": "AMD Ryzen 9 3900X",
+    "ramGiB": 64,
+    "os": "Windows 11 Pro 26H2 x64",
+    "windowsBuild": "26300.9974",
+    "nvidiaDriver": "616.92"
+  },
+  "timer": "Studio job start to MP4 save, before identical BGM mix",
+  "peakSamplingMs": 250,
+  "bgm": "Same original electric-piano track mixed after MP4 save",
+  "settings": {
+    "model": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    "lora": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+    "strength": 1,
+    "method": "branch",
+    "components": {
+      "text-encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "videoVae": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "audio-vae": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "sampler": "lcm",
+    "scheduler": "Pika H3 Flex (Ref2VA, six steps)",
+    "steps": 6,
+    "cfg": 1,
+    "videoShift": 12,
+    "audioShift": 3,
+    "spark": false,
+    "budget": "auto",
+    "seed": 42,
+    "requestedSeconds": 5,
+    "speechClarity": true,
+    "audio": "generate",
+    "internalResolution": [
+      672,
+      896
+    ],
+    "outputResolution": [
+      672,
+      882
+    ],
+    "frames": 124,
+    "fps": 24,
+    "crf": 16,
+    "referenceInputs": [
+      "image",
+      "silent guide video"
+    ]
+  },
+  "codec": {
+    "refTokens": "codec",
+    "codecLora": "codecopsd_minimax_h3_ref2va.safetensors"
+  },
+  "means": {
+    "full": {
+      "seconds": 152.803,
+      "peakMiB": 15565.666666666666
+    },
+    "codec": {
+      "seconds": 121.64799999999998,
+      "peakMiB": 15281
+    }
+  },
+  "quality": {
+    "full": {
+      "uniqueFrames": 1,
+      "uniqueAudio": 1
+    },
+    "codec": {
+      "uniqueFrames": 1,
+      "uniqueAudio": 1
+    }
+  },
+  "visualObservation": {
+    "full": "Lips have settled into a small smile in all three trials",
+    "verifiedBy": "Face crop at 10 corresponding frames across the 6 measured videos",
+    "frame": 92,
+    "codec": "Mouth remains open in all three trials",
+    "timeSeconds": 3.8333333333333335
+  },
+  "runs": [
+    {
+      "method": "full",
+      "trial": 0,
+      "warmup": true,
+      "seconds": 177.888,
+      "peakMiB": 15848,
+      "gpuReadings": 691,
+      "workerReused": false,
+      "modelReloaded": false,
+      "coreDenoiseMs": 142881.666015625
+    },
+    {
+      "method": "full",
+      "trial": 1,
+      "warmup": false,
+      "seconds": 153.09,
+      "peakMiB": 15761,
+      "gpuReadings": 592,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 142676.15625,
+      "speech": [
+        {
+          "start": 0.78,
+          "end": 3.76,
+          "text": "いらっしゃいませ どうぞ ごゆっくり"
+        }
+      ]
+    },
+    {
+      "method": "full",
+      "trial": 2,
+      "warmup": false,
+      "seconds": 152.362,
+      "peakMiB": 15231,
+      "gpuReadings": 591,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 142145.380859375,
+      "speech": [
+        {
+          "start": 0.78,
+          "end": 3.76,
+          "text": "いらっしゃいませ どうぞ ごゆっくり"
+        }
+      ]
+    },
+    {
+      "method": "full",
+      "trial": 3,
+      "warmup": false,
+      "seconds": 152.957,
+      "peakMiB": 15705,
+      "gpuReadings": 594,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 142194.6796875,
+      "speech": [
+        {
+          "start": 0.78,
+          "end": 3.76,
+          "text": "いらっしゃいませ どうぞ ごゆっくり"
+        }
+      ]
+    },
+    {
+      "method": "codec",
+      "trial": 0,
+      "warmup": true,
+      "seconds": 146.935,
+      "peakMiB": 15792,
+      "gpuReadings": 573,
+      "workerReused": false,
+      "modelReloaded": false,
+      "coreDenoiseMs": 109104.345703125,
+      "codecOpsd": {
+        "gazeMs": 494.9,
+        "imageKept": 452,
+        "imageTotal": 588,
+        "guideKept": 2286,
+        "guideTotal": 9324,
+        "promptRows": 1714,
+        "totalRows": 26622
+      }
+    },
+    {
+      "method": "codec",
+      "trial": 1,
+      "warmup": false,
+      "seconds": 121.945,
+      "peakMiB": 15406,
+      "gpuReadings": 475,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 110970.896484375,
+      "codecOpsd": {
+        "gazeMs": 479.1,
+        "imageKept": 452,
+        "imageTotal": 588,
+        "guideKept": 2286,
+        "guideTotal": 9324,
+        "promptRows": 1714,
+        "totalRows": 26622
+      },
+      "speech": [
+        {
+          "start": 0.74,
+          "end": 3.86,
+          "text": "いらっしゃいませ。どうぞ、ごゆっくり。"
+        }
+      ]
+    },
+    {
+      "method": "codec",
+      "trial": 2,
+      "warmup": false,
+      "seconds": 121.225,
+      "peakMiB": 15014,
+      "gpuReadings": 474,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 110100.111328125,
+      "codecOpsd": {
+        "gazeMs": 461.8,
+        "imageKept": 452,
+        "imageTotal": 588,
+        "guideKept": 2286,
+        "guideTotal": 9324,
+        "promptRows": 1714,
+        "totalRows": 26622
+      },
+      "speech": [
+        {
+          "start": 0.74,
+          "end": 3.86,
+          "text": "いらっしゃいませ。どうぞ、ごゆっくり。"
+        }
+      ]
+    },
+    {
+      "method": "codec",
+      "trial": 3,
+      "warmup": false,
+      "seconds": 121.774,
+      "peakMiB": 15423,
+      "gpuReadings": 471,
+      "workerReused": true,
+      "modelReloaded": false,
+      "coreDenoiseMs": 110308.525390625,
+      "codecOpsd": {
+        "gazeMs": 515.3,
+        "imageKept": 452,
+        "imageTotal": 588,
+        "guideKept": 2286,
+        "guideTotal": 9324,
+        "promptRows": 1714,
+        "totalRows": 26622
+      },
+      "speech": [
+        {
+          "start": 0.74,
+          "end": 3.86,
+          "text": "いらっしゃいませ。どうぞ、ごゆっくり。"
+        }
+      ]
+    }
+  ]
+}

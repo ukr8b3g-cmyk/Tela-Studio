@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {Readable, Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import https from 'node:https';
+import {setTimeout as delay} from 'node:timers/promises';
 
 export async function digest(file) {
   const hash=createHash('sha256');
@@ -12,11 +13,16 @@ export async function digest(file) {
 }
 
 async function downloadResponse(url,signal,headers={}){
-  try{return await fetch(url,{signal,headers});}
-  catch(error){
-    if(signal.aborted||error.cause?.code!=='UND_ERR_CONNECT_TIMEOUT')throw error;
+  for(let attempt=0;attempt<3;attempt++){
+    try{return await fetch(url,{signal,headers});}
+    catch(error){
+      if(signal.aborted)throw error;
+      if(error.cause?.code==='UND_ERR_CONNECT_TIMEOUT')break;
+      if(!['ENOTFOUND','EAI_AGAIN'].includes(error.cause?.code))throw error;
+      if(attempt<2)await delay(1000*(attempt+1),undefined,{signal});
+    }
   }
-  // Retry the connection using IPv4 when the default fetch connection times out.
+  // Retry through IPv4 if the default fetch connection times out or cannot resolve the host.
   let target=new URL(url);
   for(let redirects=0;redirects<=8;redirects++){
     const response=await new Promise((resolve,reject)=>{

@@ -8,27 +8,26 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {spawn, execFile, execFileSync} from 'node:child_process';
+import {spawn, execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {randomUUID,randomInt} from 'node:crypto';
 import {inspectRenderLog,nativeAttentionPlan,nativeAttentionResult} from './render-log.mjs';
 import {generatedAudioArgs,usesSpeechClarity} from './generated-audio.mjs';
 import {Resident,servePlan} from './resident.mjs';
-import {longSchedule,longModel,longBackendFor,dwdBackendFor,longLabel,longWindows,dwdRuntimeHint} from './continuation.js';
+import {longSchedule,longModel,longBackendFor,longLabel,longWindows} from './continuation.js';
 import {pipeline} from 'node:stream/promises';
 import {roles,scan,weight,directory,pick,reveal,outputFile,publishOutput} from './files.mjs';
 import {captureHud} from './render-log.mjs';
 import {RuntimeSetup,runtimeDir,runtimeStatus,availableModels} from './setup.mjs';
 import {vcRuntimeStatus,installVcRuntime} from './vc-runtime.mjs';
 import {relocateModelLibrary,relocateModelPath} from './model-library.js';
-import {sourceVideoFrame,outputCanvas,videoCanvas,videoGrid,videoAspectSource,videoGeometry} from './resolution.js';
+import {sourceVideoFrame,outputCanvas,videoCanvas,videoGrid,videoAspectSource,videoGeometry,usesSteppe,steppeModelId} from './resolution.js';
 
 const studio = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(studio);
 const dataRoot=process.env.TELA_STUDIO_DATA_ROOT?path.resolve(process.env.TELA_STUDIO_DATA_ROOT):root;
 const setup=new RuntimeSetup(dataRoot);
 const managedBin=(id,name)=>path.join(runtimeDir(dataRoot,id),'bin',name);
-const existingOr=(legacy,managed)=>fs.existsSync(legacy)||!fs.existsSync(managed)?legacy:managed;
 const inheritedPath=process.env.PATH||'';
 function refreshMediaPath(){
   const dirs=[path.dirname(managedBin('ffmpeg','ffmpeg.exe')),path.join(root,'tools','ffmpeg','bin')];
@@ -69,23 +68,10 @@ const media = path.join(dataRoot, 'media'), outputs = path.join(dataRoot, 'outpu
 const models = process.env.TELA_MODELS || path.join(dataRoot, 'models');
 const cache = path.join(dataRoot, 'cache');
 const executable=process.platform==='win32'?'tela.exe':'tela';
-const defaultEngine='tela058';
-const codecEngine='tela058-codec';
-const codecExecutable=managedBin(codecEngine,executable);
+const defaultEngine='tela0518';
+const cuda13Engine='tela0518-cu134';
+const cuda128Engine='tela0518-cu128';
 const defaultBackend='serve';
-const legacyEngine=process.env.TELA_BIN||existingOr(path.join(root,'engine','v0.4.38','bin',executable),path.join(root,'engine','bin',executable));
-const legacyNvfp4=process.env.TELA_NVFP4_BIN||path.join(root,'engine','nvfp4','bin',executable);
-function engineVersion(file){
-  if(!fs.statSync(file,{throwIfNoEntry:false})?.isFile())return '';
-  try{return execFileSync(file,['--version'],{encoding:'utf8',windowsHide:true,timeout:5000}).match(/\btela (\d+\.\d+\.\d+)\b/i)?.[1]||'';}catch{return '';}
-}
-const legacyVersion=engineVersion(legacyEngine);
-const legacyNvVersion=legacyNvfp4===legacyEngine?legacyVersion:engineVersion(legacyNvfp4);
-const fixedEngine=()=>legacyVersion==='0.4.38'?legacyEngine:managedBin('tela',executable);
-const customEngine=legacyVersion&&legacyVersion!=='0.4.38'?legacyEngine:legacyNvVersion&&legacyNvVersion!=='0.4.38'?legacyNvfp4:null;
-const dedicatedDwd=process.env.TELA_DWD_WINDOW_BIN||existingOr(path.join(root,'engine','dwd-windowed','bin',executable),managedBin('dwd',executable));
-const dwdWindowExe=dedicatedDwd;
-const dwdWindowed=!!fs.statSync(dwdWindowExe,{throwIfNoEntry:false})?.isFile();
 const nvfp4TextEncoder='qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors';
 const exampleDir=path.join(root,'examples');
 const exampleImage=path.join(exampleDir,'first-shot.webp');
@@ -100,7 +86,6 @@ const idPattern = /^[a-f0-9-]{36}$/;
 const mime = {'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime'};
 const assets = new Map(), jobs = new Map();
 Object.assign(mime,{'.wav':'audio/wav','.mp3':'audio/mpeg','.flac':'audio/flac','.m4a':'audio/mp4','.ogg':'audio/ogg'});
-const resident=new Resident(fixedEngine(),root,cache);
 let working = false, current = null;
 const readJSON = file => JSON.parse(fs.readFileSync(file,'utf8'));
 function save(file, value) {
@@ -129,6 +114,21 @@ const nativeBlackwell=await exec('nvidia-smi',['--query-gpu=index,uuid,compute_c
     const device=selected?devices.find(([index,uuid])=>index===selected||uuid?.startsWith(selected)):devices[0];
     return /^\d+\.\d+$/.test(device?.[2])?device[2].startsWith('12.'):null;
   }).catch(()=>null);
+const driverCuda=await exec('nvidia-smi',[],{windowsHide:true,timeout:2500})
+  .then(({stdout})=>/\bCUDA (?:UMD )?Version\s*:\s*(\d+\.\d+)/i.exec(stdout)?.[1]??null).catch(()=>null);
+const autoCudaEngine=Number(driverCuda?.split('.')[0])>=13?cuda13Engine:cuda128Engine;
+const engineChoices=[defaultEngine,cuda13Engine,cuda128Engine];
+const resident=new Resident(runtimeFor(defaultEngine),root,cache);
+function enginePackage(id){
+  const selected=id===cuda13Engine||id===cuda128Engine?id:autoCudaEngine;
+  return selected===cuda13Engine?defaultEngine:cuda128Engine;
+}
+function featureRuntimeFor(engine,assets=runtimeStatus(dataRoot)){
+  const dependency=enginePackage(engine),cuda=dependency===defaultEngine?'cu134':'cu128';
+  const asset=assets.find(item=>item.id==='steppe0518-'+cuda);
+  return {id:asset.id,exe:path.join(asset.directory,'bin',executable),version:asset.version,cuda,
+    ready:asset.ready&&assets.some(item=>item.id===dependency&&item.ready),dependency};
+}
 let gpuSample=null,gpuPending=null,gpuNextRead=0;
 async function gpuMemory(){
   if(Date.now()<gpuNextRead)return gpuSample;
@@ -168,7 +168,10 @@ async function thumbnail(j,strip=false){
   return thumbnails.get(key);
 }
 const settingsFile=path.join(dataRoot,'studio-settings.json');
-let preferences=fs.existsSync(settingsFile)?readJSON(settingsFile):{modes:{},budget:'auto'};
+let preferences=fs.existsSync(settingsFile)?readJSON(settingsFile):{modes:{}};
+if(!engineChoices.includes(preferences.standardEngine))preferences.standardEngine=defaultEngine;
+try{preferences.budget=vramBudget(preferences.budget);}
+catch{preferences.budget='auto';}
 let idleSince=null,releaseTimer=null,releaseDeadline=null,releaseError='';
 function queueBusy(){
   return working||[...jobs.values()].some(j=>j.state==='waiting');
@@ -199,9 +202,8 @@ function scheduleRelease(){
   releaseTimer.unref();
 }
 const evidence=new Map();
-const usesDwdB=s=>s.schedule===dwdSchedule&&dwdBackendFor(s,dwdWindowed)==='tela'&&longWindows(s.frames,s.steps).args.length>0;
 const standardWindows=s=>['fl','ref'].includes(s.mode)&&s.chunked===true;
-const trimVideo=s=>s.schedule===longSchedule||usesDwdB(s)||(standardWindows(s)&&longWindows(s.frames,s.steps).args.length>0);
+const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindows(s.frames,s.steps).args.length>0);
 function checkpointInfo(file){
   if(!file)return undefined;
   const stat=fs.statSync(file,{throwIfNoEntry:false});
@@ -215,7 +217,8 @@ function configuration(){
     for(const name of names)sizes[name]=fs.statSync(path.resolve(preferences.modelRoot||models,group,name)).size;
   }
   const example=assets.has(exampleAsset.id)&&fs.existsSync(examplePrompt)?{first:exampleAsset.id,prompt:fs.readFileSync(examplePrompt,'utf8').trim()}:undefined;
-  return {dwdWindowed,systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
+  return {steppe:true,steppeMultipliers:true,
+    systemLocale:Intl.DateTimeFormat().resolvedOptions().locale,nativeBlackwell,models:checkpoints,loras,sizes,encoders:catalog('text_encoders'),vaes:catalog('vae'),assets:[...assets.values()],example,preferences,paths:{defaultModels:models,models:preferences.modelRoot||models,outputs,media}};
 }
 function outputFolder(settings){
   const root=settings.exportDir||outputs;
@@ -223,14 +226,14 @@ function outputFolder(settings){
 }
 function vramBudget(value){
   const budget=typeof value==='string'?value.trim().toLowerCase():'';
-  if(!budget||['auto','0','off','none'].includes(budget))return 'auto';
+  if(!budget||['auto','0','off','none','undefined'].includes(budget))return 'auto';
   const match=/^((?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?)\s*(gb|gib|mb|mib)$/.exec(budget);
   if(!match||!Number.isFinite(Number(match[1]))||Number(match[1])<=0)fail('VRAM予算はauto、10gb、7230mbなどで入力してください。');
   return match[1]+match[2];
 }
 function savePreferences(value){
   // Keep legacy library settings only for projects saved before each shot stored its library.
-  const budget=vramBudget(value.budget);
+  const budget=vramBudget(value.budget==='undefined'?preferences.budget:value.budget??preferences.budget);
   const backend=value.backend??preferences.backend??defaultBackend;
   if(!['cli','serve'].includes(backend))fail('生成方式を確認してください。');
   const idleMinutes=integer(value.idleMinutes??preferences.idleMinutes??0,0,Math.floor((Number.MAX_SAFE_INTEGER-Date.now())/60000),'自動解放までの分数');
@@ -241,8 +244,9 @@ function savePreferences(value){
   const outputSubfolder=String(value.outputSubfolder??preferences.outputSubfolder??'').trim();
   if(outputMode==='subfolder'&&(!outputSubfolder||/[<>:"/\\|?*\x00-\x1f]|[. ]$/.test(outputSubfolder)||
     /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(outputSubfolder)))fail('使用できるフォルダー名を入力してください。');
-  const next={...preferences,language,backend,idleMinutes,budget,exportDir:value.exportDir?directory(value.exportDir):'',
-    outputMode,outputSubfolder,autosave:value.autosave!==false,progress:value.progress!=='log'?'steps':'log'};
+  const exportDir=value.exportDir===undefined?(preferences.exportDir??''):value.exportDir?directory(value.exportDir):'';
+  const next={...preferences,language,backend,idleMinutes,budget,exportDir,outputMode,outputSubfolder,
+    autosave:(value.autosave??preferences.autosave)!==false,progress:(value.progress??preferences.progress)==='log'?'log':'steps'};
   return writePreferences(next);
 }
 function writePreferences(next){
@@ -307,21 +311,19 @@ function adapterWeight(library,name){
   const group=fs.statSync(path.resolve(library,'adapters',name),{throwIfNoEntry:false})?.isFile()?'adapters':'loras';
   return weight(library,group,name);
 }
-function runtimeFor(args,engine){
-  if(engine===codecEngine)return codecExecutable;
-  if(engine==='tela058')return managedBin(engine,executable);
-  if(engine==='custom'){if(!customEngine)fail('Configured Tela executable is unavailable');return customEngine;}
-  return args.includes('text=nvfp4a8')&&legacyNvVersion==='0.4.38'?legacyNvfp4:fixedEngine();
+function runtimeFor(engine){return managedBin(enginePackage(engine),executable);}
+function runtimeEnv(runtime,feature){
+  const officialBins=[defaultEngine,cuda128Engine].map(id=>path.dirname(managedBin(id,executable)));
+  const selectedBin=feature?path.dirname(managedBin(feature.dependency,executable)):path.dirname(runtime);
+  const privateBins=new Set(officialBins.map(bin=>bin.toLowerCase()));
+  const inherited=(process.env.PATH||'').split(path.delimiter).filter(dir=>dir&&
+    !privateBins.has(path.resolve(dir.replace(/^"|"$/g,'')).toLowerCase()));
+  return {...process.env,PATH:[selectedBin,...inherited].join(path.delimiter)};
 }
-function runtimeEnv(runtime){
-  if(runtime!==codecExecutable)return process.env;
-  // The CodecOPSD add-on uses the CUDA DLLs installed by the standard runtime.
-  return {...process.env,PATH:[path.dirname(managedBin('tela058',executable)),process.env.PATH].join(path.delimiter)};
-}
-async function engineDoctor(runtime,library){
+async function engineDoctor(runtime,library,feature){
   try{
     const {stdout}=await exec(runtime,['doctor','--json','--models',library],{
-      cwd:root,windowsHide:true,timeout:10000,env:{...runtimeEnv(runtime),TELA_CACHE:cache}
+      cwd:root,windowsHide:true,timeout:10000,env:{...runtimeEnv(runtime,feature),TELA_CACHE:cache}
     });
     return JSON.parse(stdout);
   }catch(error){
@@ -358,15 +360,12 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     if(!asset||!['audio','video'].includes(asset.kind))fail('音声に使う動画または音声ファイルを1件選んでください。');
     audio='forced';audioSource=prepared.audio||mediaPath(asset);
   }
-  const dwdB=usesDwdB(s);
-  const windows=(long&&longBackendFor(s)==='tela')||dwdB||standardWindows(s)?longWindows(s.frames,s.steps):null;
+  const windows=(long&&longBackendFor(s)==='tela')||standardWindows(s)?longWindows(s.frames,s.steps):null;
   const sampler=samplerFor(s),{videoShift,audioShift}=shiftFor(s);
   if(typeof sampler!=='string'||!sampler.trim()||![videoShift,audioShift].every(n=>Number.isFinite(n)&&n>0))fail('サンプラーとShiftの値を確認してください。');
   const args=['render','--models',library,'--checkpoint',checkpoint,'--lora','none','--sampler',sampler,'--cfg',String(s.cfg??1),'--steps',String(s.steps),'--size',width+'x'+height,'--frames',String(windows?.renderFrames??(s.mode==='still'?1:s.frames)),'--seed',String(s.seed),'--vram-budget',vramBudget(s.budget),'--spark',attentionPlan.sparkEnabled?'on':'off','--audio',audio];
   if(audioSource)args.push('--audio',audioSource);
   if(windows)args.push(...windows.args);
-  if(dwdB&&/int8/i.test(path.basename(checkpoint)))args.push('--quant','dit=int8');
-  if(dwdB&&s.attentionPrecision!=='fp4')args.push('--quant','attn-dense=int8');
   if(long){
     if(!Number.isFinite(selected.adapterStrength??1))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',adapterWeight(library,selected.adapter||dwdAdapter)+':'+(selected.adapterStrength??1)+':fold');
@@ -434,7 +433,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
   }
   if(dwd)args.push('--dwd-adapter',adapterWeight(library,selected.adapter||components['dwd-adapter']||dwdAdapter));
   const encoders=path.join(library,'text_encoders');
-  if(nativeBlackwell!==false&&!components['text-encoder']&&(fs.existsSync(runtimeFor([],s.engineConfig?.standardEngine))||legacyNvVersion==='0.4.38')&&
+  if(nativeBlackwell!==false&&!components['text-encoder']&&fs.existsSync(runtimeFor(s.engineConfig?.standardEngine))&&
       fs.statSync(path.join(encoders,nvfp4TextEncoder),{throwIfNoEntry:false})?.isFile()){
     components['text-encoder']=nvfp4TextEncoder;
   }
@@ -470,7 +469,7 @@ async function planSourceFrame(s,dimensionReads){
   if(!a){
     const frame=videoCanvas(s.width,s.height,grid);
     Object.assign(s,{width:frame.width,height:frame.height});
-    return trimVideo(s)||frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
+    return usesSteppe(s)||trimVideo(s)||frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
   }
   if(!dimensionReads.has(a.id))dimensionReads.set(a.id,mediaDimensions(a));
   const [width,height]=await dimensionReads.get(a.id);
@@ -478,7 +477,11 @@ async function planSourceFrame(s,dimensionReads){
   Object.assign(s,{width:frame.width,height:frame.height,aspect:{id:a.id,width,height}});
   return frame;
 }
-function renderShot(s,frame){
+function renderShot(s,frame,geometry){
+  if(geometry?.input){
+    const {width,height}=geometry;
+    return {...s,width,height};
+  }
   return frame?{...s,width:frame.renderWidth,height:frame.renderHeight}:s;
 }
 async function paddedInputs(s,frame,dir,signal,temporary){
@@ -513,13 +516,22 @@ async function paddedInputs(s,frame,dir,signal,temporary){
   return prepared;
 }
 async function finishSourceVideo(input,output,frame,s,signal){
-  const {width,height,left,top}=frame??s;
+  const {width,height}=frame??s;
   const long=frame&&trimVideo(s);
   const sar=long&&s.followRatio&&s.aspect?s.aspect.width*height/(s.aspect.height*width):1;
   if(input!==output){
-    const crop=frame&&(long||width!==frame.renderWidth||height!==frame.renderHeight);
-    const videoArgs=crop?[
-      '-vf','crop='+width+':'+height+':'+left+':'+top+':exact=1,setsar='+sar+':max=65535'+(long?',trim=end_frame='+s.frames+',setpts=PTS-STARTPTS':''),
+    const crop=frame?.crop??frame,filters=[];
+    if(crop&&(long||crop.width!==frame.renderWidth||crop.height!==frame.renderHeight)){
+      filters.push('crop='+crop.width+':'+crop.height+':'+crop.left+':'+crop.top+':exact=1');
+    }
+    if(crop&&(crop.width!==width||crop.height!==height)){
+      filters.push('scale='+width+':'+height+':flags=lanczos:force_original_aspect_ratio=increase:force_divisible_by=2',
+        'crop='+width+':'+height+':exact=1');
+    }
+    if(filters.length)filters.push('setsar='+sar+':max=65535');
+    if(long)filters.push('trim=end_frame='+s.frames,'setpts=PTS-STARTPTS');
+    const videoArgs=filters.length?[
+      '-vf',filters.join(','),
       '-c:v','libx264','-crf',String(s.crf??16),'-pix_fmt','yuv420p'
     ]:['-c:v','copy'];
     const durationArgs=long||usesSpeechClarity(s)?['-t',(s.frames/24).toFixed(6)]:[];
@@ -537,6 +549,7 @@ async function finishSourceVideo(input,output,frame,s,signal){
 }
 function renderRequest(raw){
   const s={...migrateX2Shot(raw)};
+  if(usesSteppe(s)&&s.schedule===dwdSchedule)fail('Steppe 2倍には対応するTelaの動画VAE生成が必要です。');
   s.seed=renderSeed(s.seed);
   s.prompt??='';
   if(typeof s.prompt!=='string')fail('プロンプトは文字列で指定してください。');
@@ -555,23 +568,32 @@ async function enqueue(shots) {
   if(!Array.isArray(shots)||!shots.length) fail('ショットを追加してください。');
   const dimensionReads=new Map();
   const codecChecks=new Map();
-  const standardEngine=preferences.standardEngine||defaultEngine;
+  const selectedEngine=preferences.standardEngine||defaultEngine;
+  const standardEngine=selectedEngine===defaultEngine?autoCudaEngine:selectedEngine;
   const outputDir=outputFolder(preferences);
+  const feature=featureRuntimeFor(standardEngine);
   const batch=await Promise.all(shots.map(async raw=>{
     const s=relocateModelLibrary(renderRequest(raw),preferences.retiredModelRoots,models);
     s.engineConfig=s.engineConfig?{modelRoot:directory(s.engineConfig.modelRoot),components:{...s.engineConfig.components}}:{modelRoot:preferences.modelRoot||models,components:{...preferences.components}};
     s.engineConfig.standardEngine=standardEngine;
+    if((usesSteppe(s)||s.mode==='ref'&&s.refTokens==='codec')&&!feature.ready)fail('現在のCUDAビルドに対応するSteppe・CodecOPSDエンジンをセットアップしてください。');
     const id=randomUUID();
     const requestedSize={width:s.width,height:s.height};
     const sourceFrame=await planSourceFrame(s,dimensionReads);
-    makeArgs(renderShot(s,sourceFrame),jobDir(id));
+    let geometry;
+    try{if(s.mode!=='still')geometry=videoGeometry(s,sourceFrame);}
+    catch(error){fail(error.message);}
+    makeArgs(renderShot(s,sourceFrame,geometry),jobDir(id));
+    const steppeFile=usesSteppe(s)?path.join(s.engineConfig.modelRoot,steppeModelId):null;
+    if(steppeFile&&!fs.statSync(steppeFile,{throwIfNoEntry:false})?.isFile())fail('Steppeの重みをセットアップしてください。');
     if(s.mode==='ref'&&s.refTokens==='codec'){
       const library=s.engineConfig.modelRoot;
-      if(!codecChecks.has(library))codecChecks.set(library,engineDoctor(runtimeFor([],standardEngine),library));
+      if(!codecChecks.has(library))codecChecks.set(library,engineDoctor(feature.exe,library,feature));
       const diagnosis=await codecChecks.get(library);
       if(diagnosis.media?.codec_gazer===false)fail('CodecOPSD対応のTelaエンジンを選択してください。');
     }
-    return {id,outputDir,standardEngine,backend:preferences.backend??defaultBackend,created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry:s.mode==='still'?undefined:videoGeometry(s,sourceFrame),seedUsed:s.seed===-1?randomInt(2147483648):s.seed};
+    return {id,outputDir,standardEngine,backend:preferences.backend??defaultBackend,created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry,seedUsed:s.seed===-1?randomInt(2147483648):s.seed,
+      ...(steppeFile?{upscale:{file:steppeFile,resolvedFile:fs.realpathSync(steppeFile)}}:{})};
   }));
   for(const j of batch){
     fs.mkdirSync(jobDir(j.id)); fs.writeFileSync(path.join(jobDir(j.id),'prompt.txt'),j.shot.prompt,'utf8');
@@ -619,44 +641,49 @@ async function run(){
     for(const j of jobs.values()) if(j.state==='waiting'){
       const dir=jobDir(j.id),temporary=[]; let log,attentionPlan;
       const {sourceFrame}=j;
-      const padded=sourceFrame&&(trimVideo(j.shot)||sourceFrame.width!==sourceFrame.renderWidth||sourceFrame.height!==sourceFrame.renderHeight);
       const speechClarity=usesSpeechClarity(j.shot);
       try{
+        const steppe=j.upscale?j.geometry:null;
+        const inputFrame=steppe?.input??sourceFrame;
+        const finishFrame=steppe?.finish??sourceFrame;
+        const padded=inputFrame&&(trimVideo(j.shot)||inputFrame.width!==inputFrame.renderWidth||inputFrame.height!==inputFrame.renderHeight);
+        const crop=finishFrame?.crop??finishFrame;
+        const finish=padded||speechClarity||(crop&&(crop.width!==finishFrame.width||crop.height!==finishFrame.height));
         j.state='running';j.started=Date.now(); jobSave(j);
         const joining=j.shot.mode==='sequence';
         const resultFile=path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4');
-        const renderFile=padded||speechClarity?path.join(dir,j.shot.mode==='still'?'render-grid.png':'render-grid.mp4'):resultFile;
+        const renderFile=finish?path.join(dir,j.shot.mode==='still'?'render-grid.png':'render-grid.mp4'):resultFile;
         if(renderFile!==resultFile)temporary.push(renderFile);
         const raster=new AbortController();
         const audioVideo=j.shot.audio==='external'&&assets.get(j.shot.sound)?.kind==='video';
         if(padded||audioVideo)current={id:j.id,cancel:()=>raster.abort()};
-        const prepared=padded?await paddedInputs(j.shot,sourceFrame,dir,raster.signal,temporary):{};
+        const prepared=padded?await paddedInputs(j.shot,inputFrame,dir,raster.signal,temporary):{};
         if(audioVideo){
           prepared.audio=path.join(dir,'render-audio.wav');temporary.push(prepared.audio);
           try{await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',mediaPath(lookup(j.shot.sound)),'-map','0:a:0','-ar','32000','-ac','2',prepared.audio],{windowsHide:true,signal:raster.signal});}
           catch(error){if(/matches no streams|does not contain any stream/i.test(error.stderr||''))fail('選んだ動画に音声トラックがありません。');throw error;}
         }
-        const s=renderShot(j.shot,sourceFrame);
+        const s=renderShot(j.shot,sourceFrame,j.geometry);
         if(!joining)attentionPlan=nativeAttentionPlan(s);
         const args=joining?await joinArgs(j):makeArgs({...s,seed:j.seedUsed??s.seed},dir,prepared,attentionPlan);
         if(renderFile!==resultFile)args[args.length-1]=renderFile;
         const serving=!joining&&j.backend==='serve';
         const hud=!joining&&!serving&&j.progress==='steps'&&!trimVideo(s);
         if(hud)args.splice(1,0,'--preview','on');
-        const dwdB=usesDwdB(s);
-        const runtime=dwdB?dwdWindowExe:runtimeFor(args,j.standardEngine);
-        if(!joining&&args.includes('--ref-tokens')&&s.refTokens==='codec'){
+        const codec=!joining&&s.mode==='ref'&&s.refTokens==='codec';
+        const featureRuntime=j.upscale||codec?featureRuntimeFor(j.standardEngine):undefined;
+        if(featureRuntime&&!featureRuntime.ready)fail('現在のCUDAビルドに対応するSteppe・CodecOPSDエンジンをセットアップしてください。');
+        const runtime=featureRuntime?featureRuntime.exe:runtimeFor(j.standardEngine);
+        const env={...runtimeEnv(runtime,featureRuntime),TELA_STEPPE_WEIGHTS:j.upscale?.resolvedFile||''};
+        if(codec){
           const referenceLora=args.filter((_,i)=>args[i-1]==='--lora').find(value=>value.endsWith(':ref'));
           const [,file,strength]=/^(.*):([^:]+):ref$/.exec(referenceLora);
           j.referenceLora={...checkpointInfo(file),resolvedFile:fs.realpathSync(file),strength:Number(strength),method:'ref'};
         }
         if(s.schedule===longSchedule||standardWindows(s))j.continuation=args.includes('--window-frames')?'tela':'none';
-        if(s.schedule===dwdSchedule){
-          j.continuation=dwdB?'tela':'none';
-          if(!dwdWindowed&&!s.presetSettings?.longBackend)j.continuationReason=dwdRuntimeHint;
-        }
+        if(s.schedule===dwdSchedule)j.continuation='none';
         if(!joining)j.runtime=runtime;
-        if(prepared.refs?.size)j.referenceFrames=[...prepared.refs.keys()].map(id=>({id,width:sourceFrame.renderWidth,height:sourceFrame.renderHeight}));
+        if(prepared.refs?.size)j.referenceFrames=[...prepared.refs.keys()].map(id=>({id,width:inputFrame.renderWidth,height:inputFrame.renderHeight}));
         const checkpoint=args.indexOf('--checkpoint');
         if(checkpoint!==-1)j.checkpointFile=checkpointInfo(args[checkpoint+1]);
         j.args=args;jobSave(j);
@@ -670,12 +697,12 @@ async function run(){
           current={id:j.id,cancel:()=>controller.abort()};
           j.request=plan.body;j.args=['serve',...plan.options];jobSave(j);
           j.resident=await resident.render(plan,j.shot.engineConfig.modelRoot,controller.signal,
-            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,runtimeEnv(runtime));
+            line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,env,true);
           j.args=j.resident.args;
         }else{
-          if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args,runtimeEnv(runtime));jobSave(j);}
+          if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args,env);jobSave(j);}
           if(j.state==='cancelled')continue;
-          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...runtimeEnv(runtime),TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:'text'}});
+          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...env,TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:'text'}});
           if(hud)captureHud(child.stderr,line=>fs.writeSync(log,line+'\n'),event=>{j.live=event;});
           current={id:j.id,cancel:()=>child.kill()};
           code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});
@@ -685,12 +712,18 @@ async function run(){
             const diagnostic=!joining&&code!==0?recentLogs(j.id).trimEnd().split(/\r?\n/).findLast(line=>/^tela: /i.test(line)):'';
             throw Error(diagnostic||'Tela exit '+code);
           }
+          if(j.upscale){
+            const observed=inspectRenderLog(logSample(j.id)).steppe;
+            if(!observed||observed.input[0]!==s.width||observed.input[1]!==s.height||observed.decoded[0]!==s.width*2||observed.decoded[1]!==s.height*2)
+              fail('Steppeの実行と出力寸法を確認できませんでした。');
+            Object.assign(j.upscale,observed,{scale:steppe.scale,output:[j.shot.width,j.shot.height]});
+          }
           if(sourceFrame||speechClarity){
             current={id:j.id,cancel:()=>raster.abort()};
             if(j.shot.mode==='still'){
               const {width,height,left,top}=sourceFrame;
               await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
-            }else await finishSourceVideo(renderFile,resultFile,sourceFrame,j.shot,raster.signal);
+            }else await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal);
             if(j.state==='cancelled')continue;
             if(speechClarity)j.speechClarityApplied=true;
           }
@@ -771,11 +804,12 @@ function summary(j){
   return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:dwd&&!oldComfy?[]:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,live:j.live,exported:j.exported,exportError:j.exportError};
 }
 function engineSelection(assets=runtimeStatus(dataRoot)){
-  const official=assets.filter(({id})=>id==='tela'||id==='tela058'||id===codecEngine);
-  const options=official.map(a=>({id:a.id,version:a.version,ready:a.id==='tela'?fs.existsSync(fixedEngine()):a.ready}));
-  options.sort((a,b)=>Number(b.id===defaultEngine)-Number(a.id===defaultEngine));
-  if(customEngine)options.push({id:'custom',version:customEngine===legacyEngine?legacyVersion:legacyNvVersion,ready:true});
-  return {id:preferences.standardEngine||defaultEngine,defaultEngine,options};
+  const options=engineChoices.map(id=>{
+    const packageId=enginePackage(id),asset=assets.find(item=>item.id===packageId);
+    return {id,packageId,version:asset.version,ready:asset.ready,cuda:packageId===defaultEngine?'cu134':'cu128',
+      automatic:id===defaultEngine,feature:featureRuntimeFor(id,assets)};
+  });
+  return {id:preferences.standardEngine,defaultEngine,driverCuda,options};
 }
 const server=http.createServer(async(req,res)=>{
   const reply=obj=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(obj));};
@@ -793,9 +827,9 @@ const server=http.createServer(async(req,res)=>{
         source:path.relative(path.join(dataRoot,'runtime','node',process.versions.node),path.dirname(process.execPath))?'path':'studio'};
       const assets=runtimeStatus(dataRoot),selection=engineSelection(assets);
       return reply({assets,tools,toolInfo:{node,...toolInfo},vcRuntime:vcRuntimeStatus(),engine:selection.id,defaultEngine,
-        engineOptions:selection.options,
+        engineOptions:selection.options,driverCuda:selection.driverCuda,featureEngine:featureRuntimeFor(selection.id,assets),
         engineReady:selection.options.some(option=>option.id===selection.id&&option.ready),
-        customEngine,customVersion:customEngine===legacyEngine?legacyVersion:legacyNvVersion,fixedFile:fixedEngine(),fixedAvailable:fs.existsSync(fixedEngine()),models:availableModels(setupLibrary),modelRoot:setupLibrary,operation:setup.active||null});
+        models:availableModels(setupLibrary),modelRoot:setupLibrary,operation:setup.active||null});
     }
     if(post&&p==='/api/setup/vc-runtime')return reply(await installVcRuntime());
     if(!post&&p==='/api/setup/engine')return reply(engineSelection());
@@ -871,7 +905,10 @@ const server=http.createServer(async(req,res)=>{
       const selection=engineSelection();
       const id=u.searchParams.get('engine')||selection.id;
       if(!selection.options.some(option=>option.id===id&&option.ready))fail('Invalid engine');
-      return reply(await engineDoctor(runtimeFor([],id),directory(u.searchParams.get('folder')||preferences.modelRoot||models)));
+      const feature=u.searchParams.get('feature')==='codec'?featureRuntimeFor(id):undefined;
+      if(feature&&!feature.ready)return reply({media:{codec_gazer:false}});
+      const library=directory(u.searchParams.get('folder')||preferences.modelRoot||models);
+      return reply(await engineDoctor(feature?.exe||runtimeFor(id),library,feature));
     }
     if(!post&&p==='/api/jobs')return reply([...jobs.values()].reverse().sort((a,b)=>b.created-a.created).map(summary));
     if(post&&p==='/api/sequence')return reply(sequence(await jsonBody(req)));
@@ -903,7 +940,7 @@ const server=http.createServer(async(req,res)=>{
       if(!post&&action==='filmstrip'&&j.state==='done'&&['fl','ref'].includes(j.shot.mode))return serveFile(req,res,await thumbnail(j,true),'image/jpeg');
       if(post&&action==='folder'){await reveal(j.exported&&fs.existsSync(j.exported)?path.dirname(j.exported):path.dirname(resultPath(j)));return reply({ok:true});}
       if(!post&&action==='thumbnail'&&j.state==='done')return serveFile(req,res,await thumbnail(j),'image/jpeg');
-      if(!post&&action==='details')return reply({comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,referenceLora:j.referenceLora,speechClarityApplied:j.speechClarityApplied,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
+      if(!post&&action==='details')return reply({comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,referenceLora:j.referenceLora,upscale:j.upscale,speechClarityApplied:j.speechClarityApplied,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
       if(!post&&action==='log')return reply({text:recentLogs(id)});
       if(!post&&action==='result'&&j.state==='done')return serveFile(req,res,resultPath(j),j.shot.mode==='still'?'image/png':'video/mp4');
       if(post&&action==='cancel'&&['running','waiting'].includes(j.state)){j.state='cancelled';if(current?.id===id)current.cancel();jobSave(j);return reply({ok:true});}

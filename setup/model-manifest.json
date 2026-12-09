@@ -1,4 +1,12 @@
 {
+  "latent_upscale_models/steppe_h3_video_259M_4step.safetensors": {
+    "url": "https://huggingface.co/TensorForger/Steppe-H3-Video/resolve/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors",
+    "bytes": 519826696,
+    "sha256": "1cf8f2460b16106a50d7d87d0640bc1f5e0c6a74612ce6e9a2f11dada689d31c",
+    "license": "https://huggingface.co/TensorForger/Steppe-H3-Video/blob/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/LICENSE",
+    "optionalDownload": true,
+    "label": "Steppe H3 Video · 4 Steps"
+  },
   "loras/codecopsd_minimax_h3_ref2va.safetensors": {
     "url": "https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/bbed8513c65d06008f07d4e6be7140eab86c6d41/codecopsd_minimax_h3_ref2va.safetensors",
     "bytes": 2620463888,

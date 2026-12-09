@@ -1,5 +1,13 @@
 import {x2Schedule,x2Grid} from './x2.js';
 
+export const steppeModelId='latent_upscale_models/steppe_h3_video_259M_4step.safetensors';
+export const usesSteppe=s=>s.mode!=='still'&&s.upscale==='steppe';
+export function steppeMultiplier(value=2){
+  const scale=typeof value==='string'?Number(value):value;
+  if(!Number.isFinite(scale)||scale<=0)throw Error('Steppeの倍率は正の数値を入力してください。');
+  return scale;
+}
+
 // Same 32-pixel grid and ties-to-even rounding as H3 Continuum EZ.
 export function dimensions(w,h,mp,grid=32){
   if(!Number.isFinite(mp)||mp<=0)throw Error('画素数は正の値を入力してください。');
@@ -51,8 +59,22 @@ export function videoAspectSource(s,assets){
 }
 
 export function videoGeometry(s,frame){
-  const {renderWidth,renderHeight}=frame??videoCanvas(s.width,s.height,videoGrid(s));
+  const output=frame??videoCanvas(s.width,s.height,videoGrid(s));
+  const frames=Math.floor((s.frames-5)/17)*5+2;
+  if(usesSteppe(s)){
+    const scale=steppeMultiplier(s.steppeScale);
+    const inner=n=>Math.max(1,Math.round(n/scale));
+    const input=outputCanvas(inner(output.width),inner(output.height),32,false);
+    input.left=Math.floor((input.renderWidth-input.width)/2);
+    input.top=Math.floor((input.renderHeight-input.height)/2);
+    const {renderWidth:width,renderHeight:height}=input;
+    const renderWidth=width*2,renderHeight=height*2;
+    const finish={width:output.width,height:output.height,renderWidth,renderHeight,
+      crop:{width:input.width*2,height:input.height*2,left:input.left*2,top:input.top*2}};
+    return {renderWidth,renderHeight,width,height,scale,latent:[width/16,height/16,frames],input,finish};
+  }
+  const {renderWidth,renderHeight}=output;
   const scale=s.schedule===x2Schedule?2:1;
   const width=renderWidth/scale,height=renderHeight/scale;
-  return {renderWidth,renderHeight,width,height,scale,latent:[width/16,height/16,Math.floor((s.frames-5)/17)*5+2]};
+  return {renderWidth,renderHeight,width,height,scale,latent:[width/16,height/16,frames]};
 }

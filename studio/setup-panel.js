@@ -31,7 +31,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     panel.dataset.modelRoot=state.modelRoot;
     box.replaceChildren();
     const assets=new Map(state.assets.map(a=>[a.id,a]));
-    const name=id=>({custom:t('手動指定','Custom')+' · Tela '+state.customVersion,tela:'Tela v0.4.38',tela058:'Tela v0.5.8','tela058-codec':'Tela v0.5.8 · CodecOPSD',ffmpeg:'FFmpeg + FFprobe',dwd:t('旧DWD用 Tela B','Tela B for legacy DWD')})[id]||id;
+    const name=id=>({tela0518:'Tela v0.5.18 · cu134','steppe0518-cu134':'Tela v0.5.18 · Steppe・CodecOPSD · cu134','steppe0518-cu128':'Tela v0.5.18 · Steppe・CodecOPSD · cu128','tela0518-cu128':'Tela v0.5.18 · cu128',ffmpeg:'FFmpeg + FFprobe'})[id]||id;
     if(state.vcRuntime.state!=='unsupported'){
       const runtime=state.vcRuntime;
       const label='Microsoft Visual C++ (x64)';
@@ -57,19 +57,21 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
         button(actions,t('再確認','Check again'),draw);
       }
     }
-    const label=add('label',t('通常生成のエンジン','Standard generation engine'),box);
+    const label=add('label','CUDA',box);
     const engine=add('select','',label);
-    const ready=id=>state.engineOptions.find(option=>option.id===id)?.ready;
-    for(const {id} of state.engineOptions){
-      const installed=ready(id);
-      engine.add(new Option(name(id)+(id===state.defaultEngine?t('（初期値）',' (default)'):'')+(installed?'':t('・未導入',' · not installed')),id));
+    const selectedOption=id=>state.engineOptions.find(option=>option.id===id);
+    const ready=id=>selectedOption(id)?.ready;
+    const engineName=option=>option.automatic?'Tela v'+option.version+' · '+t('自動','Auto')+' → '+option.cuda:name(option.packageId||option.id);
+    for(const option of state.engineOptions){
+      const {id,ready:installed}=option;
+      engine.add(new Option(engineName(option)+(id===state.defaultEngine?t('（初期値）',' (default)'):'')+(installed?'':t('・未導入',' · not installed')),id));
     }
     engine.value=selectEngine||state.engine;
     selectEngine=null;
-    label.title=engine.title=t('次にキューに追加するショットに適用します。旧DWDの長尺生成は専用エンジンを使います。','Applies to the next shots added to the queue. Legacy windowed DWD uses a dedicated engine.');
-    const pick=async id=>{const selection=await api('/api/setup/engine',{id});onEngineChanged?.(selection);status.textContent=t('使用中：','In use: ')+name(id);};
+    label.title=engine.title=t('自動はNVIDIAドライバーが対応するCUDAを判定します。選択は次に追加するショットに適用します。SteppeとCodecOPSDも選択したCUDAビルドを使います。','Auto selects the build based on NVIDIA driver support. The selection applies to newly queued shots. Steppe and CodecOPSD use the selected CUDA build.')+(state.driverCuda?' · CUDA '+state.driverCuda:'');
+    const pick=async id=>{const selection=await api('/api/setup/engine',{id});onEngineChanged?.(selection);status.textContent=t('使用中：','In use: ')+engineName(selectedOption(id));};
     const selectButton=button(box,'',async()=>{
-      if(!ready(engine.value))await review([engine.value],[],engine.value);
+      if(!ready(engine.value))await review([selectedOption(engine.value).packageId||engine.value],[],engine.value);
       else {await pick(engine.value);await draw();}
     });
     function updateEngine(){
@@ -96,7 +98,8 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     add('summary',t('追加機能・修復・オフライン導入','Optional features, repair and offline setup'),more);
     const folder=add('label',t('オフラインのZIPフォルダー（任意）','Offline ZIP folder (optional)'),more);
     const offline=add('input','',folder);
-    for(const id of ['ffmpeg','tela','tela058']){
+    const cudaPackages=new Set(state.engineOptions.filter(option=>option.cuda).map(option=>option.packageId));
+    for(const id of ['ffmpeg',...cudaPackages,state.featureEngine.id]){
       const a=assets.get(id);
       if(!a)continue;
       button(more,name(id)+' · '+(a.ready?t('検査・修復','Verify and repair'):t('導入','Install')),()=>review([id],[],null,a.ready));
@@ -109,7 +112,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     const library=add('input','',add('label',t('モデルフォルダー（保存先）','Model folder (destination)'),weights));library.type='text';library.value=state.modelRoot;
     const selected=[];
     const size=bytes=>(bytes/1e9).toLocaleString(locale()==='ja'?'ja-JP':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' GB';
-    for(const item of state.models){
+    for(const item of state.models.filter(entry=>entry.id.startsWith('loras/'))){
       const row=add('div','',weights);
       const label=add('label','',row);label.className='check';
       const input=add('input','',label);input.type='checkbox';
@@ -141,7 +144,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
       const folder=library.value.trim();
       const plan=await api('/api/setup/plan',{assets:ids,modelIds,offline:offline.value.trim(),modelRoot:folder,repair});
       if(!panel.isConnected||version!==reviewVersion)return;
-      if(modelIds.length||ids.includes('tela058-codec')){
+      if(modelIds.length){
         add('p',t('選んだファイルをダウンロードしますか？','Download the selected files?')+' '+size(plan.bytes),confirmBox);
         const files=add('ul','',confirmBox);
         for(const item of plan.assets){
@@ -155,7 +158,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
           }
         }
       }else add('p',plan.assets.map(a=>name(a.id)+' → '+a.directory).join(' / ')+' · '+Math.round(plan.bytes/1048576)+' MiB',confirmBox);
-      const download=modelIds.length||ids.includes('tela058-codec');
+      const download=modelIds.length;
       const label=!plan.bytes&&activate?t('この版に切替','Use this version'):download?t('ダウンロード','Download'):t('インストールを実行','Install');
       button(confirmBox,label,async()=>{
         const op=await api('/api/setup/apply',{planId:plan.id});
