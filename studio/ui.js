@@ -1349,7 +1349,7 @@ function wireNativeSettings(){
       const keepAudio=job.mode!=='still'&&$('editKeepAudio').checked;
       const edited={...shot,name:runName(job)+' · '+tr($('editFaceFix').checked?'FaceFix':'部分再生成'),customTitle:true,
         prompt:$('editPrompt').value,first:'',last:'',keyframes:[],followRatio:false,upscale:undefined,
-        audio:keepAudio?'generate':shot.audio,speechClarity:keepAudio?false:shot.speechClarity,
+        speechClarity:keepAudio?false:shot.speechClarity,
         edit:{source:job.id,mask:$('editMask').value,denoise:$('editStrength').valueAsNumber,facefix:$('editFaceFix').checked,keepAudio}};
       const [id]=await api('/api/jobs',[edited]);logId=id;
       $('editMediaDialog').close();notice(tr('ショットをキューに追加しました。'));await refresh();

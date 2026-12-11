@@ -313,13 +313,17 @@ async function previousFrame(id){
     return a;
   }catch(error){fs.rmSync(file,{force:true});throw error;}
 }
+function hasAudioTrack(file){
+  return exec(mediaCommand('ffprobe'),['-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',file],{windowsHide:true})
+    .then(({stdout})=>Boolean(stdout.trim()));
+}
+const keepsSourceAudio=s=>s.mode!=='still'&&s.edit?.keepAudio===true;
 const audioStreams=new Map();
 async function guideHasAudio(id){
   const a=lookup(id);
   if(a.kind!=='video')return false;
   if(!audioStreams.has(id)){
-    const check=exec(mediaCommand('ffprobe'),['-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',mediaPath(a)],{windowsHide:true})
-      .then(({stdout})=>Boolean(stdout.trim())).catch(error=>{audioStreams.delete(id);throw error;});
+    const check=hasAudioTrack(mediaPath(a)).catch(error=>{audioStreams.delete(id);throw error;});
     audioStreams.set(id,check);
   }
   return audioStreams.get(id);
@@ -562,7 +566,7 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
     args.push('--refmod',weight(library,'refmods',file)+':'+strength+':'+copies);
   }
   if(s.edit){
-    const {source,mask,denoise=.65,facefix=false,keepAudio=false}=s.edit,job=completedOutput(source),asset=lookup(mask);
+    const {source,mask,denoise=.65,facefix=false}=s.edit,job=completedOutput(source),asset=lookup(mask);
     if(!['image','video'].includes(asset.kind)||s.mode==='still'&&(job.shot.mode!=='still'||asset.kind!=='image')||
        s.mode!=='still'&&job.shot.mode==='still'||!Number.isFinite(denoise)||denoise<0||denoise>1)
       fail('部分再生成の素材と強度を確認してください。');
@@ -570,7 +574,6 @@ function makeArgs(s,dir,prepared={},attentionPlan=nativeAttentionPlan(s)) {
       fail('部分再生成のSteppe、またはFaceFixのキーフレームをオフにしてください。');
     args.push('--canvas',resultPath(job),'--mask',mediaPath(asset),'--denoise',String(denoise));
     if(facefix)args.push('--facefix','on');
-    if(keepAudio&&s.mode!=='still')args.push('--audio','forced','--audio',resultPath(job));
   }
   const components={...(s.engineConfig?.components??preferences.components)};
   if(components.videoVae){
@@ -667,10 +670,14 @@ async function paddedInputs(s,frame,dir,signal,temporary){
   }
   return prepared;
 }
-async function finishSourceVideo(input,output,frame,s,signal){
+function outputSar(frame,s){
+  return frame&&trimVideo(s)&&s.followRatio&&s.aspect
+    ?s.aspect.width*frame.height/(s.aspect.height*frame.width):1;
+}
+async function finishSourceVideo(input,output,frame,s,signal,soundtrack){
   const {width,height}=frame??s;
   const long=frame&&trimVideo(s);
-  const sar=long&&s.followRatio&&s.aspect?s.aspect.width*height/(s.aspect.height*width):1;
+  const sar=outputSar(frame,s);
   if(input!==output){
     const crop=frame?.crop??frame,filters=[];
     if(crop&&(long||crop.width!==frame.renderWidth||crop.height!==frame.renderHeight)){
@@ -686,18 +693,33 @@ async function finishSourceVideo(input,output,frame,s,signal){
       '-vf',filters.join(','),
       '-c:v','libx264','-crf',String(s.crf??16),'-pix_fmt','yuv420p'
     ]:['-c:v','copy'];
-    const durationArgs=long||usesSpeechClarity(s)?['-t',(s.frames/24).toFixed(6)]:[];
-    await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?',
-      ...durationArgs,...videoArgs,...generatedAudioArgs(s),'-movflags','+faststart',output],
+    const durationArgs=long||!soundtrack&&usesSpeechClarity(s)?['-t',(s.frames/24).toFixed(6)]:[];
+    // Keep the original soundtrack independent of the model's audio conditioning.
+    const audioInputs=soundtrack?['-i',soundtrack]:[];
+    const audioArgs=soundtrack?['-map','1:a:0','-c:a','copy']:['-map','0:a:0?',...generatedAudioArgs(s)];
+    await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',input,...audioInputs,'-map','0:v:0',
+      ...durationArgs,...videoArgs,...audioArgs,'-movflags','+faststart',output],
       {windowsHide:true,signal});
   }
-  const {stdout}=await exec(mediaCommand('ffprobe'),['-v','error','-show_streams','-of','json',output],{windowsHide:true,signal});
-  const streams=JSON.parse(stdout).streams;
-  const video=streams.find(stream=>stream.codec_type==='video');
-  const [sarWidth,sarHeight]=String(video?.sample_aspect_ratio?.replace('N/A','1:1')||'1:1').split(':').map(Number);
-  if(video?.width!==width||video.height!==height||Number(video.nb_frames)!==s.frames||
-    !(Math.abs(sarWidth/sarHeight-sar)<.00005))throw Error('生成動画の寸法またはフレーム数が設定と一致しません。');
-  if(s.audio!=='none'&&!streams.some(stream=>stream.codec_type==='audio'))throw Error('生成動画に音声がありません。');
+}
+async function validateVideoOutput(file,frame,s,signal){
+  const probe=(args)=>exec(mediaCommand('ffprobe'),['-v','error',...args,'-of','json',file],{windowsHide:true,signal})
+    .then(({stdout})=>JSON.parse(stdout).streams);
+  const streams=await probe(['-show_streams']);
+  const video=streams.find(stream=>stream.codec_type==='video'&&!stream.disposition?.attached_pic);
+  const {width,height}=frame??s;
+  const ratio=value=>{const [num,den]=String(value??'').split(/[/:]/).map(Number);return num/den;};
+  const sar=ratio(video?.sample_aspect_ratio);
+  const fps=ratio(video?.avg_frame_rate)||ratio(video?.r_frame_rate);
+  let count=Number(video?.nb_frames);
+  if(video&&!Number.isSafeInteger(count))
+    count=Number((await probe(['-select_streams',String(video.index),'-count_frames','-show_entries','stream=nb_read_frames']))[0]?.nb_read_frames);
+  if(video?.width!==width||video.height!==height||count!==s.frames||
+    !(Math.abs((sar||1)-outputSar(frame,s))<.00005)||!(Math.abs(fps-24)<.01))
+    fail('生成動画の寸法、フレーム数、またはフレームレートが設定と一致しません。');
+  const hasAudio=streams.some(stream=>stream.codec_type==='audio');
+  if(!hasAudio&&(keepsSourceAudio(s)||s.audio!=='none'))fail('生成動画に音声がありません。');
+  if(hasAudio&&!keepsSourceAudio(s)&&s.audio==='none')fail('音声なしの設定ですが、生成動画に音声が含まれています。');
 }
 function renderRequest(raw){
   const s={...migrateX2Shot(raw)};
@@ -722,7 +744,7 @@ function renderRequest(raw){
 async function enqueue(shots) {
   if(!Array.isArray(shots)||!shots.length) fail('ショットを追加してください。');
   const dimensionReads=new Map();
-  const codecChecks=new Map();
+  const codecChecks=new Map(),soundtrackChecks=new Map();
   const selectedEngine=preferences.standardEngine||defaultEngine;
   const standardEngine=selectedEngine===defaultEngine?autoCudaEngine:selectedEngine;
   const outputDir=outputFolder(preferences);
@@ -739,6 +761,11 @@ async function enqueue(shots) {
     try{if(s.mode!=='still')geometry=videoGeometry(s,sourceFrame);}
     catch(error){fail(error.message);}
     makeArgs(renderShot(s,sourceFrame,geometry),jobDir(id));
+    if(keepsSourceAudio(s)){
+      const file=resultPath(completedOutput(s.edit.source));
+      if(!soundtrackChecks.has(file))soundtrackChecks.set(file,hasAudioTrack(file));
+      if(!await soundtrackChecks.get(file))fail('元の動画に保持できる音声トラックがありません。');
+    }
     const steppeFile=usesSteppe(s)?path.join(s.engineConfig.modelRoot,steppeModelId):null;
     if(steppeFile&&!fs.statSync(steppeFile,{throwIfNoEntry:false})?.isFile())fail('Steppeの重みをセットアップしてください。');
     if(s.mode==='ref'&&s.refTokens==='codec'){
@@ -801,9 +828,10 @@ async function run(){
         const steppe=j.upscale?j.geometry:null;
         const inputFrame=steppe?.input??sourceFrame;
         const finishFrame=steppe?.finish??sourceFrame;
+        const soundtrack=keepsSourceAudio(j.shot)?resultPath(completedOutput(j.shot.edit.source)):null;
         const padded=inputFrame&&(trimVideo(j.shot)||inputFrame.width!==inputFrame.renderWidth||inputFrame.height!==inputFrame.renderHeight);
         const crop=finishFrame?.crop??finishFrame;
-        const finish=padded||speechClarity||(crop&&(crop.width!==finishFrame.width||crop.height!==finishFrame.height));
+        const finish=padded||speechClarity||soundtrack||(crop&&(crop.width!==finishFrame.width||crop.height!==finishFrame.height));
         j.state='running';j.started=Date.now(); jobSave(j);
         const joining=j.shot.mode==='sequence';
         const resultFile=path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4');
@@ -874,15 +902,20 @@ async function run(){
               fail('Steppeの実行と出力寸法を確認できませんでした。');
             Object.assign(j.upscale,observed,{scale:steppe.scale,output:[j.shot.width,j.shot.height]});
           }
-          if(sourceFrame||speechClarity){
+          if(!joining){
             current={id:j.id,cancel:()=>raster.abort()};
             if(j.shot.mode==='still'){
-              const {width,height,left,top}=sourceFrame;
-              await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
-            }else await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal);
+              if(sourceFrame){
+                const {width,height,left,top}=sourceFrame;
+                await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
+              }
+            }else{
+              if(finish)await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal,soundtrack);
+              await validateVideoOutput(resultFile,finishFrame,j.shot,raster.signal);
+            }
             if(j.state==='cancelled')continue;
           }
-          if(s.audio==='generate'&&s.mode!=='still')j.speechClarityApplied=speechClarity;
+          if(s.audio==='generate'&&s.mode!=='still')j.speechClarityApplied=!soundtrack&&speechClarity;
           try{j.outputName=await publishOutput(j,resultFile);}
           catch(e){j.exportError=e.message;}
           if(j.state==='cancelled'){
@@ -894,7 +927,7 @@ async function run(){
       finally{
         if(log!==undefined)fs.closeSync(log);
         for(const file of temporary)fs.rmSync(file,{force:true});
-        if((sourceFrame||speechClarity)&&j.state!=='done')fs.rmSync(path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4'),{force:true});
+        if((sourceFrame||speechClarity||['fl','ref'].includes(j.shot.mode))&&j.state!=='done')fs.rmSync(path.join(dir,j.shot.mode==='still'?'result.png':'result.mp4'),{force:true});
         current=null;j.ended=Date.now();
         if(j.backend!=='comfy'&&j.shot.mode!=='sequence'){
           const report=logSample(j.id);
