@@ -100,7 +100,7 @@ AnyFlow 2.0 Ref2VAで **5.17秒** の動画を3本作成しました。生成開
 | 作例 | 灯籠 | 月 | 紅葉 |
 | --- | :---: | :---: | :---: |
 | 音声付きで再生 | [<img src="docs/benchmarks/anyflow-ref2va-warm/lanterns.jpg" width="158" alt="灯籠の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/moon.jpg" width="158" alt="月の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/moon.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/leaf.jpg" width="158" alt="紅葉の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) |
-| 生成から保存まで | 34.992秒 | 34.989秒 | 34.929秒 |
+| 生成時間 | 34.992秒 | 34.989秒 | 34.929秒 |
 | ピークVRAM | 13.42 GiB | 13.47 GiB | 13.41 GiB |
 | セリフ（英語） | The lanterns look like stars on the water. | Can you see the moon between those branches? | I'll save this little autumn leaf for you. |
 
@@ -110,7 +110,7 @@ AnyFlow 2.0 Ref2VAで **5.17秒** の動画を3本作成しました。生成開
 
 **今回の計測に限り、入力キャッシュを無効にしました。** 別フォルダーの検証環境で `tela serve` に `--encode-cache=off` を指定し、3回とも入力5項目すべてがログで `miss` になったことを確認しました。モデルは同じプロセスに常駐させたままです。計測時間には余白の除去と音声処理を含み、ウォームアップとLM Studioでのプロンプト作成は含みません。
 
-[3本のプロンプト全文・生成設定・計測記録](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
+**MP4原本** · [灯籠](docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) · [月](docs/benchmarks/anyflow-ref2va-warm/moon.mp4) · [紅葉](docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) · [3本のプロンプト全文・生成設定・計測記録](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
 
 <details>
 <summary>解像度の変化・VRAMの測り方・キャッシュの確認</summary>

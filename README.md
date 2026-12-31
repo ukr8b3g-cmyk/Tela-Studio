@@ -100,7 +100,7 @@ Click a thumbnail to play the clip with sound. We listened to all three clips. E
 | Clip | Lanterns | Moon | Maple leaf |
 | --- | :---: | :---: | :---: |
 | Play with sound | [<img src="docs/benchmarks/anyflow-ref2va-warm/lanterns.jpg" width="158" alt="Play Lanterns with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/moon.jpg" width="158" alt="Play Moon with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/moon.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/leaf.jpg" width="158" alt="Play Maple leaf with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) |
-| Render to save | 34.992 s | 34.989 s | 34.929 s |
+| Render time | 34.992 s | 34.989 s | 34.929 s |
 | Peak VRAM | 13.42 GiB | 13.47 GiB | 13.41 GiB |
 | Spoken line | The lanterns look like stars on the water. | Can you see the moon between those branches? | I'll save this little autumn leaf for you. |
 
@@ -110,7 +110,7 @@ Click a thumbnail to play the clip with sound. We listened to all three clips. E
 
 **Input caching was disabled** for this test only. We passed `--encode-cache=off` to `tela serve` in a separate test installation. All three logs showed `miss` for all five inputs. The same process kept the model loaded. Timings include cropping and audio processing, and exclude warm-up and LM Studio prompt drafting.
 
-[Full prompts, settings and measurements](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
+**Original MP4s** · [Lanterns](docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) · [Moon](docs/benchmarks/anyflow-ref2va-warm/moon.mp4) · [Maple leaf](docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) · [Full prompts, settings and measurements](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
 
 <details>
 <summary>Resolution, memory and cache checks</summary>
