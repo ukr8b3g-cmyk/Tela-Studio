@@ -1,18 +1,18 @@
 # Tela Studio · 実験版
 
-[English](README.md) · [Windows x64版 v0.1.0-beta.14](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.14)
+[English](README.md) · [Windows x64版 v0.1.0-beta.15](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.15)
 
 Tela Studioは、[Tela](https://github.com/sfumato-ai/tela)を使ってMiniMax H3の音声付き動画を自分のPCで作るWindowsアプリです。ComfyUIは不要です。
 
 <img src="docs/screenshots/studio-overview-ja.png" width="760" alt="開始画像、プロンプト、タイムラインを表示したTela Studioの全体画面">
 
-**beta.14** · LM Studioで開始・終了画像からプロンプトを作れます。RTX 5060 Ti 16 GBでモデルを常駐させ、入力キャッシュを無効にして[5.17秒の動画を3本](#常駐後の3回平均)生成したところ、保存まで **平均34.97秒** でした。
+**beta.15** · LM Studioで開始・終了画像からプロンプトを作れます。RTX 5060 Ti 16 GBでモデルを常駐させ、入力キャッシュを無効にして[5.17秒の動画を3本](#常駐後の3回平均)生成したところ、保存まで **平均34.97秒** でした。
 
 [セットアップ](#1-起動と自動セットアップ) · [AI文作成](#lm-studioでプロンプトを作る) · [今回の動画と計測](#秋の橋の作例と計測結果) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
 
 ## 1. 起動と自動セットアップ
 
-1. [`Tela-Studio-v0.1.0-beta.14-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.14)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [`Tela-Studio-v0.1.0-beta.15-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Studio-v0.1.0-beta.15-win-x64.zip)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → セットアップ** でCUDAを選びます。通常は **自動** のまま **導入内容を確認** を押し、内容を確認して **インストールを実行** でTela v0.6.3を導入します。FFmpegかFFprobeがなければ **動画ツールをセットアップ** を選びます。Visual C++ x64がない場合はこの画面からMicrosoftのインストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成・VRAM → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 

@@ -1,18 +1,18 @@
 # Tela Studio · Experimental
 
-[日本語](README.ja.md) · [Download v0.1.0-beta.14 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.14)
+[日本語](README.ja.md) · [Download v0.1.0-beta.15 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.15)
 
 Generate MiniMax H3 video with sound on your Windows PC. Tela Studio runs [Tela](https://github.com/sfumato-ai/tela) directly. You can use it without ComfyUI.
 
 <img src="docs/screenshots/studio-overview-en.png" width="760" alt="Tela Studio workspace with the example start image, prompt, and timeline">
 
-**Beta.14** · Draft a prompt from two images with LM Studio. With the model loaded and input caching off, [three 5.17-second clips](#three-warm-renders-with-input-caching-off) averaged **34.97 seconds** to render and save on an RTX 5060 Ti 16 GB.
+**Beta.15** · Draft a prompt from two images with LM Studio. With the model loaded and input caching off, [three 5.17-second clips](#three-warm-renders-with-input-caching-off) averaged **34.97 seconds** to render and save on an RTX 5060 Ti 16 GB.
 
 [Setup](#1-start-and-set-up) · [LM Studio](#draft-a-prompt-with-lm-studio) · [Video and timings](#autumn-bridge-video-and-timings) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
 
 ## 1. Start and set up
 
-1. Extract [`Tela-Studio-v0.1.0-beta.14-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.14) into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract [`Tela-Studio-v0.1.0-beta.15-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Studio-v0.1.0-beta.15-win-x64.zip) into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Under **Settings → Setup**, leave CUDA on **Auto** or select **cu134** or **cu128**. Click **Review installation**, then **Install** for Tela v0.6.3. Choose **Set up video tools** if FFmpeg or FFprobe is missing. The same screen can open the Microsoft installer if Visual C++ x64 is missing.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Engine & VRAM → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
