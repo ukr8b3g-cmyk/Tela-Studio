@@ -1,18 +1,20 @@
 # Tela Studio · Experimental
 
-[日本語](README.ja.md) · [Download v0.1.0-beta.15 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.15)
+[日本語](README.ja.md) · [Download v0.1.0-beta.16 for Windows x64](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.16)
 
 Generate MiniMax H3 video with sound on your Windows PC. Tela Studio runs [Tela](https://github.com/sfumato-ai/tela) directly. You can use it without ComfyUI.
 
 <img src="docs/screenshots/studio-overview-en.png" width="760" alt="Tela Studio workspace with the example start image, prompt, and timeline">
 
-**Beta.15** · Draft a prompt from two images with LM Studio. With the model loaded and input caching off, [three 5.17-second clips](#three-warm-renders-with-input-caching-off) averaged **34.97 seconds** to render and save on an RTX 5060 Ti 16 GB.
+**Beta.16** can [generate a sequence](#generate-a-sequence) by passing each shot’s last frame to the next shot. Watch the render in Preview, then [extend a saved clip or replace just its audio](#extend-and-dub) from History.
 
-[Setup](#1-start-and-set-up) · [LM Studio](#draft-a-prompt-with-lm-studio) · [Video and timings](#autumn-bridge-video-and-timings) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
+**Earlier benchmark (beta.14)** · With the model loaded and input caching off, [three 5.17-second clips](#three-warm-renders-with-input-caching-off) averaged **34.97 seconds** to render and save on an RTX 5060 Ti 16 GB.
+
+[Setup](#1-start-and-set-up) · [LM Studio](#draft-a-prompt-with-lm-studio) · [Autumn bridge clips and timings](#autumn-bridge-video-and-timings) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
 
 ## 1. Start and set up
 
-1. Extract [`Tela-Studio-v0.1.0-beta.15-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Studio-v0.1.0-beta.15-win-x64.zip) into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
+1. Extract [`Tela-Studio-v0.1.0-beta.16-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.16/Tela-Studio-v0.1.0-beta.16-win-x64.zip) into a writable folder and run `Start Tela Studio.cmd`. The browser opens with a starting image and prompt. The launcher reuses a compatible Node.js or installs it into the app folder.
 2. Under **Settings → Setup**, leave CUDA on **Auto** or select **cu134** or **cu128**. Click **Review installation**, then **Install** for Tela v0.6.3. Choose **Set up video tools** if FFmpeg or FFprobe is missing. The same screen can open the Microsoft installer if Visual C++ x64 is missing.
 3. The default is **Keep models loaded (tela serve)**. **Settings → Engine & VRAM → Execution Mode** also offers a separate process per shot. The **Release** button frees the loaded models.
 
@@ -52,6 +54,26 @@ Open **Settings → LoRA**, select the LoRA for your checkpoint or preset, and c
 | [steppe_h3_video_259M_4step.safetensors](https://huggingface.co/TensorForger/Steppe-H3-Video/blob/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors) · 520 MB | `latent_upscale_models/` | Steppe · 4-step upscale weights |
 
 For CodecOPSD, select **Audio & Refs → Reference Tokens → CodecOPSD** to open setup for the required components. For Steppe, select **Upscale → Steppe** and use **Setup…**. Studio can download each feature’s missing weights and compatible engine after you confirm.
+
+### Extra models for specific tasks
+
+For standard video generation and shot sequences, the files above are enough. To use a feature below, download only its files. Create the listed folders under your model folder if needed, place the files there and click **Rescan**.
+
+| Task | Files | Folder |
+| --- | --- | --- |
+| Use a smaller text encoder | A 2B, 4B or 8B Qwen3-VL encoder and a [Plato Key](https://github.com/sfumato-ai/tela/blob/v0.6.3/docs/cli.md#L663-L681) calibrated for that encoder and H3 | Encoder in `text_encoders/`, key in `plato_keys/` |
+| Guide composition or motion with ControlNet | [minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors) · 4.53 GB | `model_patches/` |
+| Swap a character with Viggle | [viggle_remake_swap_pruned_int8_convrot.safetensors](https://huggingface.co/Viggle/Viggle-Remake/blob/7e5be143702dd53b9154482de673b8519ed2d4d6/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` |
+| Edit a video with Viggle | [viggle_remake_edit_pruned_int8_convrot.safetensors](https://huggingface.co/Viggle/Viggle-Remake/blob/7e5be143702dd53b9154482de673b8519ed2d4d6/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` |
+
+In **Models & LoRA**, select the matching **Text Encoder** and **Plato Key**. For a sharded encoder, keep `model.safetensors.index.json` and all shards in the same subfolder. Leave the key unset for the regular H3 32B encoder. This encoder runs during video generation. LM Studio has a separate model selector for drafting prompts.
+
+<details>
+<summary>Text encoder and Plato Key selectors</summary>
+
+<img src="docs/screenshots/studio-native-model-en.png" width="420" alt="Text encoder and Plato Key selectors">
+
+</details>
 
 ## 3. Generate the first clip
 
@@ -166,10 +188,10 @@ Keeping Tela in RAM added 3.42 seconds to the handoff but saved 26.77 seconds on
 
 | Area | What you can do |
 | --- | --- |
-| Top bar | Save, generate, open History or change settings. Check the active and queued counts, elapsed time and loaded model. **Stop** cancels the current job only. Waiting jobs continue in order. |
-| Media Library and Preview | Add images, video, or audio. Drag media to a shot’s Start Image, End Image, or reference slots. Select a source or a finished clip to preview it. |
+| Top bar | Save, generate, open History or change settings. Check active and waiting jobs, elapsed time and model status. **Stop** cancels the current job. Independent jobs continue. |
+| Media Library and Preview | Add images, videos or audio and drag them to the start, end or reference slots. Turn on **Live preview** to see intermediate frames. Selecting media pauses the preview. |
 | Shot Editor | Set the prompt, optional negative prompt, duration, aspect ratio and megapixels. Pick **5**, **10**, or **15** seconds from the menu, or type a duration. Open **Output Resolution** to enter width, height and video CRF. |
-| Timeline | Add, duplicate, reorder or remove shots. Move the playhead to inspect a frame. Use **Join Videos** to save the rendered video shots in timeline order. Drag the panel dividers to resize the workspace. |
+| Timeline | Add, duplicate, move or delete shots and scrub to a frame. **Generate sequence…** sets up handoffs between shots. **Join Videos** combines clips you already rendered. Drag panel dividers to resize the workspace. |
 | Settings | Choose Japanese, English, or Auto to follow the system locale. Under **General & Output**, set the output folder and choose direct saving or a named subfolder. |
 
 <details>
@@ -178,6 +200,10 @@ Keeping Tela in RAM added 3.42 seconds to the handoff but saved 26.77 seconds on
 <img src="docs/screenshots/studio-resolution-en.png" width="610" alt="Aspect ratio, output dimensions, CRF, and Steppe scale in the shot editor">
 
 </details>
+
+### Live preview
+
+Turn on **Preview → Live preview** in the center panel and generate a video. The resident engine sends intermediate frames. In per-shot mode, the preview updates at sampling steps. Steppe and Dub do not produce live previews.
 
 ### Steppe upscale
 
@@ -195,6 +221,10 @@ Open **Generation Preset**, choose a recipe, and click **Apply**. The applied se
 | AnyFlow 2.0 Ref2VA · 4 Steps | Ref2VA with the AnyFlow Ref2VA LoRA, about 2.78 GB | Euler, 4 steps, Tela schedule, CFG 1, Shift 12/3 |
 | AnyFlow 2.0 T2VA · 4 Steps | FL2VA/T2VA with the AnyFlow T2VA LoRA, about 2.78 GB | Euler, 4 steps, Tela schedule, CFG 1, Shift 12/3 |
 | LightX2V · 8 Steps | FL2VA with the Turbo 8-step LoRA, about 1.96 GB for the catalog version | Euler, 8 steps, LightX2V sigma schedule, CFG 1, Shift 6/3 |
+| Viggle Remake · Character swap | Swap checkpoint, no LoRA | Euler, 6 steps, Swap sigma schedule, CFG 1, Shift 12/3 |
+| Viggle Remake · Video edit | Edit checkpoint, no LoRA | Euler, 6 steps, Edit sigma schedule, CFG 1, Shift 12/3 |
+
+For **Viggle**, add one source video and a reference image to **References** on a video shot. Apply **Character swap** to replace a person or **Video edit** to guide changes with the reference and prompt. Review the changes before switching to the dedicated checkpoint and source audio. **Fit duration and aspect** matches the source aspect ratio and selects a supported frame count that fits within the source duration.
 
 Applying **AnyFlow 2.0 T2VA · 4 Steps** turns off **QKV Chunking** and **Clarify Speech**. Both remain editable under **Speed** and **Audio & Refs**, respectively. **History → Details** shows requested and actual QKV chunking and whether audio enhancement was applied.
 
@@ -228,6 +258,21 @@ Applying **AnyFlow 2.0 T2VA · 4 Steps** turns off **QKV Chunking** and **Clarif
 
 </details>
 
+### Encoding reuse and memory
+
+Open **Speed → Memory and reuse**.
+
+- **Reuse encodings** is on by default. It reuses prior encodings for matching prompts and media. Turn it off to include input processing in a timing comparison. Check **History → Details** for observed reuse.
+- **Keep codecs in RAM** retains the text encoder and VAEs between requests in resident mode. For **DiT placement**, **Park in RAM** frees VRAM between stages at the cost of extra transfers.
+- Set **Refiner placement** and **Spill folder** independently. For disk spill, choose an existing folder with free space. Turn off Steppe when using a Plato Key, ControlNet or a refiner in RAM.
+
+<details>
+<summary>Encoding reuse and memory placement</summary>
+
+<img src="docs/screenshots/studio-native-memory-en.png" width="420" alt="Encoding reuse and memory placement">
+
+</details>
+
 Set the soundtrack under **Audio & Refs → Audio**. Use the standard generated soundtrack, the speech preset, or **Use Media Audio** to retain a guide’s soundtrack or use a separate audio file.
 
 <img src="docs/screenshots/studio-audio-refs-en.png" width="450" alt="Generated audio and reference controls">
@@ -253,6 +298,34 @@ Set the soundtrack under **Audio & Refs → Audio**. Use the standard generated 
 
 </details>
 
+### Generate a sequence
+
+1. Arrange two or more video shots on the timeline and click **Generate sequence…**.
+2. For each shot after the first, choose **Previous final frame** to continue the action or keep that shot’s own start image for a scene change. These choices apply only to this batch.
+3. To save a single movie as well as the individual clips, enable **Join when complete**. Click **Generate sequence**.
+
+If a shot fails or is canceled, Studio skips shots that depend on its output and skips the join. Independent shots can still run.
+
+<details>
+<summary>Start images for each shot and the option to join the results</summary>
+
+<img src="docs/screenshots/studio-native-chain-en.png" width="510" alt="Start images for each shot and the option to join the results">
+
+</details>
+
+### ControlNet
+
+Enable **Audio & Refs → ControlNet**. Choose a control model and a prepared image or video showing depth, pose or another guide. Set the strength and the start and end fractions of the sampling process. For example, 0 to 0.75 applies control during the first 75%.
+
+[Tela supports](https://github.com/sfumato-ai/tela/blob/v0.6.3/docs/cli.md#L413-L423) a single window with an INT8 or BF16 H3 video checkpoint. Choose **All** reference tokens, remove reference-only LoRAs and turn off reference KV caching and Step Cache. ControlNet cannot run alongside inpainting, FaceFix or Dub.
+
+<details>
+<summary>ControlNet guide, strength and active range</summary>
+
+<img src="docs/screenshots/studio-native-control-en.png" width="420" alt="ControlNet guide, strength and active range">
+
+</details>
+
 ## 7. History, local edits, and video comparison
 
 - Open **History** to check generation time, model and LoRA, settings, and output location. Reuse a result in a shot or regenerate from its settings. The **Output File Missing** filter keeps the settings accessible after an MP4 is deleted.
@@ -271,6 +344,17 @@ Set the soundtrack under **Audio & Refs → Audio**. Use the standard generated 
 
 </details>
 
+### Extend and Dub
+
+Open **History** and choose an action on a saved video. Each action creates a new result and preserves the original clip.
+
+- **Extend** takes a prompt describing what happens next and an **Extra seconds** value. Studio rounds the extension to groups of 17 frames. When the source has audio and at least 39 frames, **Continue audio** uses the final picture and sound from those 39 frames to guide the continuation. Turning it off still keeps the original audio for the original section.
+- **Dub** generates a new soundtrack from a description of dialogue and surroundings. It keeps the original video stream and duration.
+
+Choose **Original settings** or **Current shot settings** for the model, regular LoRAs and sampler. Review the final duration and click **Add to queue**. The job does not inherit the shot’s start image or references.
+
+**Beta.16 validation** · CPU tests covered settings, queue behavior, history and communication with a simulated engine. FFmpeg joined three 22-frame clips into 66 frames. At both boundaries, the next start image matched the previous final frame. GPU speed and image quality for the new features have not been measured.
+
 ## CodecOPSD and speech audio
 
 ### Set up CodecOPSD
@@ -279,7 +363,7 @@ Set the soundtrack under **Audio & Refs → Audio**. Use the standard generated 
 2. On first use, Studio offers to install missing components. CodecOPSD is built into the official Tela v0.6.3 Windows engine. Shots with Steppe enabled use the dedicated v0.5.18 build for the selected CUDA version, including when combined with CodecOPSD. The **2.62 GB** reference LoRA is downloaded when needed and goes in `loras/` under the shot’s model folder.
 3. Studio selects the CodecOPSD runtime for shots using CodecOPSD. An existing compatible reference LoRA can be selected under **Reference LoRA**. A single copy of `codecopsd_minimax_h3_ref2va.safetensors` in the library can be selected automatically. Keep the usual Ref2VA Pika LoRA for the six-step workflow. The setup button reopens the download review at any time.
 
-Use **Reference Tokens → All** to run the same shot with all tokens. **History → Details** records the selected reference LoRA and the measured token counts when CodecOPSD is active. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine source and licenses](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Steppe-CodecOPSD-v0.5.18-source.zip)
+Use **Reference Tokens → All** to run the same shot with all tokens. **History → Details** records the selected reference LoRA and the measured token counts when CodecOPSD is active. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine source and licenses](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.16/Tela-Steppe-CodecOPSD-v0.5.18-source.zip)
 
 ### Clarify generated speech
 

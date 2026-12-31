@@ -1,6 +1,7 @@
 import {dwdSchedule,dwdSteps} from './dwd.js';
 import {x2Schedule,x2Steps} from './x2.js';
 import {longSchedule} from './continuation.js';
+import {leaveRemake} from './native-options.js';
 
 export const pausedPreset=shot=>[longSchedule,x2Schedule].includes(shot.schedule);
 
@@ -171,6 +172,14 @@ export function captureGenerationSettings(shot,{weights=false,seed=false}={}){
   };
   if(shot.mode==='ref'||(!shot.mode&&shot.refTokens!==undefined))saved.refTokens=shot.refTokens||'full';
   if(shot.keyframeUntil!=null)saved.keyframeUntil=shot.keyframeUntil;
+  if(shot.remake){
+    saved.remake=true;
+    if(shot.audio==='forced'||shot.audio==='generate')saved.audio=shot.audio;
+  }
+  if(shot.controlNet){
+    const {enabled,file,strength,start,end}=shot.controlNet;
+    saved.controlNet={enabled,strength,start,end,...(weights?{file}:{})};
+  }
   if(seed)saved.seed=shot.seed??-1;
   if(weights){
     const components={...shot.engineConfig?.components};
@@ -196,6 +205,13 @@ export function applyGenerationSettings(shot,settings){
   const values=captureGenerationSettings(settings,{weights,seed});
   if(shot.mode!=='ref'){delete values.refTokens;delete values.codecLora;}
   if(weights)shot.manualWeights=true;
+  if(values.controlNet)values.controlNet={...shot.controlNet,...values.controlNet};
+  else if(shot.controlNet)shot.controlNet.enabled=false;
+  if(!values.remake)leaveRemake(shot);
+  if(values.remake&&values.audio){
+    shot.sound='';
+    delete shot.audioRange;
+  }
   delete shot.presetSettings;
   Object.assign(shot,values);
 }
@@ -206,7 +222,7 @@ export const presetComponentFields={
 
 export function usesComponent(shot,key){
   if(key==='dwd-adapter')return shot.schedule===dwdSchedule;
-  if(key==='text-encoder')return true;
+  if(key==='text-encoder'||key==='plato-key')return true;
   if(key==='image-vae')return shot.mode==='still';
   if(shot.mode==='still')return false;
   if(key==='audio-vae')return shot.audio!=='none';

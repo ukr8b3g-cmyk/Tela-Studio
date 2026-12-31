@@ -99,7 +99,12 @@ export function message(value){
   return value;
 }
 
-export function runName({name='',mode,customTitle,copyCount=0}){
+export function runName(item){
+  const action=item.videoAction?.kind||item.videoAction;
+  const base=runTitle(item);
+  return action==='dub'||action==='extend'?text(action==='dub'?'音声再生成':'動画延長')+' · '+base:base;
+}
+function runTitle({name='',mode,customTitle,copyCount=0}){
   const suffix=name.match(/(?: (?:コピー|Copy))+$/)?.[0]||'';
   const copies=suffix?suffix.trim().split(' '):[];
   const recorded=Number.isSafeInteger(copyCount)&&copyCount>0?Math.min(copies.length,copyCount):0;

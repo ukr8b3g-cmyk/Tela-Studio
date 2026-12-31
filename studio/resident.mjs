@@ -25,6 +25,7 @@ export function servePlan(args, shot){
       case '--cfg': case '--crf': case '--frames': case '--steps':
         body[key.slice(2)]=Number(value); break;
       case '--ref': refs.push(value); break;
+      case '--extend': case '--dub':
       case '--first-frame': case '--last-frame': case '--ref-mask': case '--canvas': case '--mask':
         body[key.slice(2).replaceAll('-','_')]=value; break;
       case '--keyframe-until': body.keyframe_until=Number(value); break;
@@ -43,6 +44,11 @@ export function servePlan(args, shot){
       case '--window-frames': case '--window-overlap': case '--window-rope': case '--window-blend':
       case '--refmod': case '--ref-cache': case '--step-cache': case '--step-cache-thresh':
       case '--qkv-chunk': case '--cuda-graph': case '--gpu-limit': case '--ram-budget':
+      // Absolute weight paths are launch options. Keep the control input
+      // with its model so validation always sees the complete pair.
+      case '--controlnet': case '--control': case '--plato-key': case '--remake':
+      case '--encode-cache': case '--preload-codecs': case '--residency':
+      case '--refiner-residency': case '--spill-dir':
       case '--continuation':
         options.push(key,value); break;
       default: throw Error('常駐方式で未対応の引数 '+key);
@@ -51,6 +57,7 @@ export function servePlan(args, shot){
   // A request-level step count makes Tela rebuild the schedule from the shift.
   if(options.includes('--knots'))delete body.steps;
   if(refs.length)body.refs=refs;
+  if(shot.livePreview===true&&body.frames>1&&!body.dub&&shot.upscale!=='steppe')body.preview='on';
   return {options,body};
 }
 
@@ -75,11 +82,42 @@ function request(port,route,body,method=body===undefined?'GET':'POST',key){
   });
 }
 
-export async function renderVideoApi(port,body,signal,onProgress,key){
+// The API only retains its latest frame. Keep polling progress even on a slow or missing preview.
+function previewReader(port,route,signal,key,onPreview){
+  const lifetime=new AbortController();
+  const stopped=AbortSignal.any([lifetime.signal,signal]);
+  let received=0,busy=false;
+  async function poll(status){
+    const seq=Number(status.preview_seq);
+    if(busy||stopped.aborted||status.status!=='in_progress'||!status.preview_available||
+       !Number.isSafeInteger(seq)||seq<=received)return;
+    busy=true;
+    try{
+      const response=await fetch('http://127.0.0.1:'+port+route+'/preview',{
+        signal:AbortSignal.any([stopped,AbortSignal.timeout(3000)]),redirect:'error',
+        headers:key?{'X-API-Key':key}:{}
+      });
+      if(!response.ok){await response.body?.cancel();return;}
+      const bytes=Buffer.from(await response.arrayBuffer());
+      if(stopped.aborted||bytes.length<24||bytes.readUInt32BE(0)!==0x89504e47||bytes.readUInt32BE(4)!==0x0d0a1a0a)return;
+      const actual=Number(response.headers.get('X-Tela-Preview-Seq'))||seq;
+      if(!Number.isSafeInteger(actual)||actual<seq)return;
+      received=actual;
+      onPreview({bytes,seq:actual,step:Number(response.headers.get('X-Tela-Preview-Step')),
+        steps:Number(response.headers.get('X-Tela-Preview-Steps'))});
+    }catch{
+      // A missing or expired preview must never invalidate a render.
+    }finally{busy=false;}
+  }
+  return {poll,close:()=>lifetime.abort()};
+}
+
+export async function renderVideoApi(port,body,signal,onProgress,key,onPreview){
   const {out,...payload}=body;
   const started=await request(port,'/v1/videos',payload,'POST',key);
   if(typeof started.id!=='string'||!/^vid_[a-zA-Z0-9_-]+$/.test(started.id))throw Error('Tela returned an invalid video job ID.');
   const route='/v1/videos/'+started.id;
+  const previews=onPreview&&[true,'on'].includes(body.preview)?previewReader(port,route,signal,key,onPreview):null;
   try{
     for(let status=started;;status=await request(port,route,undefined,'GET',key)){
       signal.throwIfAborted();
@@ -92,9 +130,11 @@ export async function renderVideoApi(port,body,signal,onProgress,key){
         return {out,wall_ms:Number.isFinite(status.elapsed_s)?Math.round(status.elapsed_s*1000):undefined,id:started.id};
       }
       if(!['queued','in_progress'].includes(status.status))throw Error('Tela returned an unknown video job status.');
+      void previews?.poll(status);
       await delay(350,undefined,{signal});
     }
   }finally{
+    previews?.close();
     if(!signal.aborted)await request(port,route,undefined,'DELETE',key).catch(()=>{});
   }
 }
@@ -145,7 +185,7 @@ export class Resident {
     if(!w.stopping){w.stopping=true;w.child.kill();}
     return w.closed;
   }
-  async render(plan,modelRoot,signal,log,onState,exe=this.exe,env=process.env,useV1=false,onProgress=()=>{}){
+  async render(plan,modelRoot,signal,log,onState,exe=this.exe,env=process.env,useV1=false,onProgress=()=>{},onPreview){
     const key=JSON.stringify([exe,plan.options,plan.referenceLoraTarget,env.TELA_STEPPE_WEIGHTS,useV1]);
     if(this.worker?.freeing)await this.worker.freeing.catch(()=>{});
     if(this.worker?.stopping||this.worker?.key!==key)await this.stop();
@@ -198,7 +238,7 @@ export class Resident {
       w.reloading=reloaded;
       onState(reloaded?'解放したモデルを再読み込みして生成中':'常駐エンジンで生成中');
       const result=useV1
-        ?await (plan.body.frames===1?renderImageApi(w.port,plan.body,signal,w.apiKey):renderVideoApi(w.port,plan.body,signal,onProgress,w.apiKey))
+        ?await (plan.body.frames===1?renderImageApi(w.port,plan.body,signal,w.apiKey):renderVideoApi(w.port,plan.body,signal,onProgress,w.apiKey,onPreview))
         :await request(w.port,'/render',plan.body,'POST',w.apiKey);
       if(result.out!==plan.body.out)throw Error('Tela の出力先が一致しません。');
       const loaded=inspectRenderLog(w.loadLines.join('\n'));

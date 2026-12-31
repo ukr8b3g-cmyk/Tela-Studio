@@ -22,9 +22,14 @@ import {createInterface} from 'node:readline';
 import {generatedAudioArgs,usesSpeechClarity} from './generated-audio.mjs';
 import {accelerationArgs,accelerationDefaults} from './acceleration.js';
 import {Resident,servePlan} from './resident.mjs';
+import {historyVideoShot,historyVideoArgs} from './video-actions.js';
+import {cliPreviewFilter} from './cli-preview.mjs';
+import {historyVideoInfo,prepareHistoryVideo,finishHistoryVideo} from './history-media.mjs';
 import {longSchedule,longBackendFor,longLabel,longWindowArgs} from './continuation.js';
 import {pipeline} from 'node:stream/promises';
-import {roles,scan,weight,directory,pick,reveal,outputFile,publishOutput} from './files.mjs';
+import {roles,scan,weight,directory,encoderBytes,pick,reveal,outputFile,publishOutput} from './files.mjs';
+import {nativeArgs,encoderArgs} from './native-plan.mjs';
+import {validateChain,linkedShot} from './native-options.js';
 import {RuntimeSetup,runtimeDir,runtimeStatus,availableModels} from './setup.mjs';
 import {vcRuntimeStatus,installVcRuntime} from './vc-runtime.mjs';
 import {relocateModelLibrary,relocateModelPath} from './model-library.js';
@@ -237,6 +242,7 @@ function scheduleRelease(){
   releaseTimer.unref();
 }
 const evidence=new Map();
+let liveFrame=null; // One transient PNG for the single active render. Never write it to job.json.
 const standardWindows=s=>['fl','ref'].includes(s.mode)&&s.chunked===true;
 const trimVideo=s=>s.schedule===longSchedule||(standardWindows(s)&&longWindowArgs(s.frames,s.steps,s.windows).length>0);
 function checkpointInfo(file){
@@ -349,24 +355,40 @@ function completedOutput(id){
   if(!job||job.state!=='done'||!resultAvailable(job))fail('生成結果が見つかりません。',404);
   return job;
 }
-async function previousFrame(id){
+function historyVideoFile(id){
+  const job=completedOutput(id);
+  if(!['fl','ref','sequence'].includes(job.shot.mode))fail('履歴の動画を選択してください。');
+  return resultPath(job);
+}
+async function videoSource(id){
+  const file=historyVideoFile(id);
+  try{return await historyVideoInfo(mediaCommand('ffprobe'),file);}
+  catch(error){
+    if(!error.cmd)fail(error.message);
+    fail('履歴の動画を読み込めません。保存先とFFprobeを確認してください。');
+  }
+}
+async function previousFrame(id,signal){
   const job=completedOutput(id);
   if(job.shot.mode==='still')fail('動画の生成結果を選んでください。');
-  const a={id:randomUUID(),name:(job.shot.name||'Shot')+' · Last Frame.png',kind:'image',ext:'.png'};
+  const {name,mode,customTitle,copyCount}=job.shot;
+  const a={id:randomUUID(),name:(name||'Shot')+' · Last Frame.png',kind:'image',ext:'.png',
+    frameSource:{id,name,mode,customTitle,copyCount}};
   const file=mediaPath(a);
   try{
     // Reversing only the tail keeps memory bounded and selects the final decoded frame.
     try{
-      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-sseof','-1','-i',resultPath(job),'-map','0:v:0','-vf','reverse','-frames:v','1',file],{windowsHide:true});
+      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-sseof','-1','-i',resultPath(job),'-map','0:v:0','-vf','reverse','-frames:v','1',file],{windowsHide:true,signal});
     }catch(error){
-      if(error.code==='ENOENT')throw error;
+      if(signal?.aborted||error.code==='ENOENT')throw error;
       fs.rmSync(file,{force:true});
     }
     if(!fs.statSync(file,{throwIfNoEntry:false})?.size){
       fs.rmSync(file,{force:true});
-      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',resultPath(job),'-map','0:v:0','-f','image2','-update','1',file],{windowsHide:true});
+      await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',resultPath(job),'-map','0:v:0','-f','image2','-update','1',file],{windowsHide:true,signal});
     }
     if(!fs.statSync(file,{throwIfNoEntry:false})?.size)fail('最終フレームを読み取れません。');
+    signal?.throwIfAborted();
     save(path.join(media,a.id+'.json'),a);assets.set(a.id,a);
     return a;
   }catch(error){fs.rmSync(file,{force:true});throw error;}
@@ -458,24 +480,6 @@ function renderSeed(value){
   const number=Number(digits);
   return Number.isSafeInteger(number)?number:digits;
 }
-function safetensorsHeader(file){
-  const fd=fs.openSync(file,'r');
-  try{
-    const size=Buffer.alloc(8);
-    if(fs.readSync(fd,size,0,8,0)!==8)return null;
-    const length=Number(size.readBigUInt64LE());
-    if(length<2||length>16*1024*1024)return null;
-    const bytes=Buffer.alloc(length);
-    if(fs.readSync(fd,bytes,0,length,8)!==length)return null;
-    try{return JSON.parse(bytes.toString('utf8'));}catch{return null;}
-  }finally{fs.closeSync(fd);}
-}
-function isNvfp4TextEncoder(file){
-  // Comfy AWQ stores two FP4 values per byte, with an FP8 block scale and an FP32 global scale.
-  const header=safetensorsHeader(file),q='model.layers.0.self_attn.q_proj';
-  return header?.[q+'.weight']?.dtype==='U8'&&header?.[q+'.weight_scale']?.dtype==='F8_E4M3'&&
-    header?.[q+'.weight_scale_2']?.dtype==='F32'&&Array.isArray(header?.['model.embed_tokens.weight']?.shape);
-}
 function adapterWeight(library,name){
   const group=fs.statSync(path.resolve(library,'adapters',name),{throwIfNoEntry:false})?.isFile()?'adapters':'loras';
   return weight(library,group,name);
@@ -555,6 +559,8 @@ function makeArgs(s,dir,prepared={}) {
   try{args.push(...accelerationArgs(s,sampler,windowArgs.length>0));}
   catch(error){fail(error.message);}
   args.push(...performanceArgs(s.performance));
+  try{args.push(...nativeArgs(s,library,refs,lookup,mediaPath,windowArgs.length>0));}
+  catch(error){fail(error.message);}
   if(long){
     if(!Number.isFinite(selected.adapterStrength??1))fail('LoRAの強度・適用方式を確認してください。');
     args.push('--lora',adapterWeight(library,selected.adapter||dwdAdapter)+':'+(selected.adapterStrength??1)+':fold');
@@ -593,6 +599,9 @@ function makeArgs(s,dir,prepared={}) {
   }else if(s.mode==='ref'&&s.mask)fail('参照マスクにはCodecまたはPCRGを選んでください。');
   if(s.mode!=='still'){
     for(const [key,flag] of [['first','--first-frame'],['last','--last-frame']]) if(endpointImage(s,key)) {
+      // Preflight a queued link before its source video exists. This marker
+      // cannot be supplied via JSON. The real run resolves the extracted PNG.
+      if(key==='first'&&prepared.chainPreview)continue;
       const a=lookup(endpointImage(s,key)); if(a.kind!=='image') fail('開始・終了には画像を選んでください。');
       args.push(flag,prepared[key]||mediaPath(a));
     }
@@ -635,6 +644,7 @@ function makeArgs(s,dir,prepared={}) {
     args.push('--canvas',resultPath(job),'--mask',mediaPath(asset),'--denoise',String(denoise));
     if(facefix)args.push('--facefix','on');
   }
+  if(s.videoAction)args.push(...historyVideoArgs(s.videoAction,prepared.historyVideo||historyVideoFile(s.videoAction.source)));
   const components={...(s.engineConfig?.components??preferences.components)};
   if(components.videoVae){
     components['video-vae']=components.videoVae;
@@ -652,7 +662,11 @@ function makeArgs(s,dir,prepared={}) {
   for(const [key,group] of Object.entries(roles))if(key!=='dwd-adapter'&&components[key]&&usesComponent(s,key)){
     const file=weight(library,group,components[key]);
     args.push('--'+key,file);
-    if(key==='text-encoder'&&isNvfp4TextEncoder(file))args.push('--quant','text=nvfp4a8');
+    if(key==='text-encoder'){
+      const plato=components['plato-key'];
+      try{args.push(...encoderArgs(file,plato&&weight(library,'plato_keys',plato)));}
+      catch(error){fail(error.message);}
+    }
   }
   if(s.mode==='still'){if(!components['image-vae'])args.push('--image-vae','auto');}
   else if(!dwd&&!components['video-vae-decode']&&!components['video-vae'])args.push('--quant','vae-video-dec=int8');
@@ -675,13 +689,19 @@ async function probeDimensions(file,signal){
   const displayWidth=sarWidth>0&&sarHeight>0?Math.round(video.width*sarWidth/sarHeight):video.width;
   return Math.abs(rotation)%180===90?[video.height,displayWidth]:[displayWidth,video.height];
 }
-async function planSourceFrame(s,dimensionReads){
+async function planSourceFrame(s,dimensionReads,previous){
   if(s.mode==='still'){
     const frame=outputCanvas(s.width,s.height,32,false);
     return frame.renderWidth!==frame.width||frame.renderHeight!==frame.height?frame:null;
   }
   if(!['fl','ref'].includes(s.mode))return null;
   const grid=videoGrid(s);
+  if(previous&&s.followRatio&&(!s.ratioAsset||s.ratioAsset===s.first)){
+    const {width,height}=previous.shot;
+    const frame=sourceVideoFrame(width,height,s.megapixels,grid);
+    Object.assign(s,{width:frame.width,height:frame.height,aspect:{width,height}});
+    return frame;
+  }
   const a=s.followRatio&&assets.get(videoAspectSource(s,assets));
   if(!a){
     const frame=videoCanvas(s.width,s.height,grid);
@@ -695,6 +715,7 @@ async function planSourceFrame(s,dimensionReads){
   return frame;
 }
 function renderShot(s,frame,geometry){
+  if(s.videoAction)s={...s,frames:s.videoAction.renderFrames};
   if(geometry?.input){
     const {width,height}=geometry;
     return {...s,width,height};
@@ -739,6 +760,7 @@ async function paddedInputs(s,frame,dir,signal,temporary){
   return prepared;
 }
 function outputSar(frame,s){
+  if(s.videoAction)return s.videoAction.sar;
   return frame&&trimVideo(s)&&s.followRatio&&s.aspect
     ?s.aspect.width*frame.height/(s.aspect.height*frame.width):1;
 }
@@ -806,7 +828,10 @@ function renderRequest(raw){
   }
   return s;
 }
-async function enqueue(shots) {
+async function enqueue(shots,chain) {
+  if(chain){
+    try{validateChain(shots,chain.links);}catch(error){fail(error.message);}
+  }
   if(!Array.isArray(shots)||!shots.length) fail('ショットを追加してください。');
   const dimensionReads=new Map();
   const codecChecks=new Map(),soundtrackChecks=new Map();
@@ -814,18 +839,32 @@ async function enqueue(shots) {
   const standardEngine=selectedEngine===defaultEngine?autoCudaEngine:selectedEngine;
   const outputDir=outputFolder(preferences);
   const steppe=steppeRuntimeFor(standardEngine);
-  const batch=await Promise.all(shots.map(async raw=>{
+  const plans=[];
+  async function plan(raw,index){
+    const previous=chain?.links[index]?await plans[index-1]:null;
+    if(raw.videoAction){
+      const source=await videoSource(raw.videoAction.source);
+      try{raw=historyVideoShot(raw,source);}catch(error){fail(error.message);}
+    }
     const s=relocateModelLibrary(renderRequest(raw),preferences.retiredModelRoots,models);
     s.engineConfig=s.engineConfig?{modelRoot:directory(s.engineConfig.modelRoot),components:{...s.engineConfig.components}}:{modelRoot:preferences.modelRoot||models,components:{...preferences.components}};
     s.engineConfig.standardEngine=standardEngine;
     if(usesSteppe(s)&&!steppe.ready)fail('現在のCUDAビルドに対応するSteppeエンジンをセットアップしてください。');
     const id=randomUUID();
     const requestedSize={width:s.width,height:s.height};
-    const sourceFrame=await planSourceFrame(s,dimensionReads);
+    const sourceFrame=await planSourceFrame(s,dimensionReads,previous);
+    if(previous){
+      // Replace only the queued copy. Leave the project and any explicit
+      // starting frame on the timeline untouched.
+      if(s.ratioAsset===s.first)delete s.ratioAsset;
+      delete s.first;
+      delete s.firstForRef;
+    }
     let geometry;
-    try{if(s.mode!=='still')geometry=videoGeometry(s,sourceFrame);}
+    try{if(s.mode!=='still')geometry=videoGeometry(s.videoAction?{...s,frames:s.videoAction.renderFrames}:s,sourceFrame);}
     catch(error){fail(error.message);}
-    makeArgs(renderShot(s,sourceFrame,geometry),jobDir(id));
+    const preview=previous?linkedShot(s,'@previous'):s;
+    makeArgs(renderShot(preview,sourceFrame,geometry),jobDir(id),{chainPreview:!!previous});
     if(keepsSourceAudio(s)){
       const file=resultPath(completedOutput(s.edit.source));
       if(!soundtrackChecks.has(file))soundtrackChecks.set(file,hasAudioTrack(file));
@@ -841,15 +880,19 @@ async function enqueue(shots) {
       const diagnosis=await codecChecks.get(key);
       if(diagnosis.media?.codec_gazer===false)fail('CodecOPSD対応のTelaエンジンを選択してください。');
     }
-    return {id,outputDir,standardEngine,backend:preferences.backend??defaultBackend,created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry,seedUsed:s.seed===-1?randomInt(2147483648):s.seed,
+    return {id,outputDir,standardEngine,...(previous?{chainSource:previous.id}:{}),backend:preferences.backend??defaultBackend,created:Date.now(),state:'waiting',shot:s,requestedSize,sourceFrame,geometry,seedUsed:s.seed===-1?randomInt(2147483648):s.seed,
       ...(steppeFile?{upscale:{file:steppeFile,resolvedFile:fs.realpathSync(steppeFile)}}:{})};
-  }));
+  }
+  for(const [index,raw] of shots.entries())plans.push(plan(raw,index));
+  const batch=await Promise.all(plans);
   for(const j of batch){
     fs.mkdirSync(jobDir(j.id)); fs.writeFileSync(path.join(jobDir(j.id),'prompt.txt'),renderPrompt(j.shot),'utf8');
     if(j.shot.negative?.trim())fs.writeFileSync(path.join(jobDir(j.id),'negative.txt'),j.shot.negative,'utf8');
     j.progress=preferences.progress||'steps';jobSave(j); jobs.set(j.id,j);
   }
-  setImmediate(run); return batch.map(j=>j.id);
+  const ids=batch.map(j=>j.id);
+  if(chain?.join===true)ids.push(createSequence(shots,[...ids]));
+  setImmediate(run);return ids;
 }
 function sequence(shots) {
   if(!Array.isArray(shots)||!shots.length)fail('連結する動画ショットがありません。');
@@ -861,8 +904,12 @@ function sequence(shots) {
     if(!take)fail(s.adopted?'このショットで使用中の動画が見つかりません。履歴から選び直してください。':'「'+s.name+'」に連結できる生成済み動画がありません。');
     return take.id;
   });
+  const id=createSequence(shots,sourceIds);
+  setImmediate(run);return [id];
+}
+function createSequence(shots,sourceIds){
   const j={id:randomUUID(),created:Date.now(),state:'waiting',shot:{id:randomUUID(),projectId:shots[0].projectId,name:'タイムライン · '+shots.length+' ショット',mode:'sequence'},sourceIds};
-  j.outputDir=outputFolder(preferences);fs.mkdirSync(jobDir(j.id));jobSave(j);jobs.set(j.id,j);setImmediate(run);return [j.id];
+  j.outputDir=outputFolder(preferences);fs.mkdirSync(jobDir(j.id));jobSave(j);jobs.set(j.id,j);return j.id;
 }
 async function joinArgs(j){
   const args=['-hide_banner','-loglevel','warning','-nostdin'],filters=[],inputs=[];
@@ -889,6 +936,12 @@ async function run(){
   try{
     for(const j of jobs.values()) if(j.state==='waiting'){
       if(closing||assistant.beforeJob(j.id))break;
+      const dependencies=j.chainSource?[j.chainSource]:j.sourceIds;
+      if(dependencies?.some(id=>jobs.get(id)?.state!=='done'||!resultAvailable(jobs.get(id)))){
+        j.state='cancelled';j.ended=Date.now();
+        j.error='前の動画が未完了または見つからないため、後続の処理を中止しました。';
+        jobSave(j);continue;
+      }
       const dir=jobDir(j.id),temporary=[]; let log,stopVram,report,finishing;
       const {sourceFrame}=j;
       const speechClarity=usesSpeechClarity(j.shot);
@@ -899,7 +952,10 @@ async function run(){
         const soundtrack=keepsSourceAudio(j.shot)?resultPath(completedOutput(j.shot.edit.source)):null;
         const padded=inputFrame&&(trimVideo(j.shot)||inputFrame.width!==inputFrame.renderWidth||inputFrame.height!==inputFrame.renderHeight);
         const crop=finishFrame?.crop??finishFrame;
-        const finish=padded||speechClarity||soundtrack||(crop&&(crop.width!==finishFrame.width||crop.height!==finishFrame.height));
+        const action=j.shot.videoAction;
+        const sourceMovie=action&&historyVideoFile(action.source);
+        const actionFrame=action&&(sourceFrame||videoCanvas(j.shot.width,j.shot.height));
+        const finish=action||padded||speechClarity||soundtrack||(crop&&(crop.width!==finishFrame.width||crop.height!==finishFrame.height));
         j.state='running';j.started=Date.now(); jobSave(j);
         const joining=j.shot.mode==='sequence';
         if(!joining)jobMonitor=stopVram=monitorVram();
@@ -908,8 +964,22 @@ async function run(){
         if(renderFile!==resultFile)temporary.push(renderFile);
         const raster=new AbortController();
         const audioVideo=j.shot.audio==='external'&&assets.get(j.shot.sound)?.kind==='video';
-        if(padded||audioVideo)current={id:j.id,cancel:()=>raster.abort()};
-        const prepared=padded?await paddedInputs(j.shot,inputFrame,dir,raster.signal,temporary):{};
+        if(padded||audioVideo||action||j.chainSource)current={id:j.id,cancel:()=>raster.abort()};
+        if(j.chainSource){
+          const asset=await previousFrame(j.chainSource,raster.signal);
+          j.shot=linkedShot(j.shot,asset.id);
+          if(j.shot.aspect&&!j.shot.aspect.id){
+            j.shot.aspect.id=asset.id;
+            j.shot.ratioAsset=asset.id;
+          }
+          jobSave(j);
+        }
+        const prepared=padded&&!action?await paddedInputs(j.shot,inputFrame,dir,raster.signal,temporary):{};
+        if(action){
+          const target=path.join(dir,'history-input.mp4');
+          temporary.push(target);
+          prepared.historyVideo=await prepareHistoryVideo(mediaCommand('ffmpeg'),sourceMovie,target,actionFrame,action,raster.signal);
+        }
         if(audioVideo){
           prepared.audio=path.join(dir,'render-audio.wav');temporary.push(prepared.audio);
           try{await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',mediaPath(lookup(j.shot.sound)),'-map','0:a:0','-ar','32000','-ac','2',prepared.audio],{windowsHide:true,signal:raster.signal});}
@@ -937,6 +1007,10 @@ async function run(){
         if(s.schedule===longSchedule||standardWindows(s))j.continuation=args.includes('--window-frames')?'tela':'none';
         if(s.schedule===dwdSchedule)j.continuation='none';
         if(!joining)j.runtime=runtime;
+        if(s.controlNet?.enabled){
+          const file=weight(s.engineConfig.modelRoot,'model_patches',s.controlNet.file);
+          j.controlModel={...checkpointInfo(file),resolvedFile:fs.realpathSync(file)};
+        }
         if(prepared.refs?.size)j.referenceFrames=[...prepared.refs.keys()].map(id=>({id,width:inputFrame.renderWidth,height:inputFrame.renderHeight}));
         const checkpoint=args.indexOf('--checkpoint');
         if(checkpoint!==-1)j.checkpointFile=checkpointInfo(args[checkpoint+1]);
@@ -952,13 +1026,19 @@ async function run(){
           j.request=plan.body;j.args=['serve',...plan.options];jobSave(j);
           j.resident=await resident.render(plan,j.shot.engineConfig.modelRoot,controller.signal,
             line=>fs.writeSync(log,line+'\n'),label=>{j.backendStage=label;},runtime,env,true,
-            progress=>{j.apiProgress=progress;});
+            progress=>{j.apiProgress=progress;},
+            frame=>{
+              if(j.state==='running'&&!controller.signal.aborted)liveFrame={id:j.id,...frame};
+            });
           j.args=j.resident.args;
         }else{
           if(!joining){await resident.stop();j.componentFiles=await snapshotComponents(runtime,args,env);jobSave(j);}
           if(j.state==='cancelled')continue;
-          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...env,TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:'text'}});
-          if(hud)captureHud(child.stderr,line=>fs.writeSync(log,line+'\n'),event=>{j.live=event;});
+          const pictures=hud&&s.livePreview===true&&!j.upscale&&s.mode!=='still'&&action?.kind!=='dub';
+          const child=spawn(joining?mediaCommand('ffmpeg'):runtime,args,{cwd:root,windowsHide:true,stdio:['ignore',log,hud?'pipe':log],env:{...env,TELA_CACHE:cache,TELA_MODELS:j.shot.engineConfig?.modelRoot||models,TELA_PREVIEW_PROTO:pictures?'kitty':'text',...(pictures?{NO_COLOR:''}:{})}});
+          if(hud)captureHud(child.stderr,line=>fs.writeSync(log,line+'\n'),event=>{j.live=event;},pictures?cliPreviewFilter(frame=>{
+            if(j.state==='running')liveFrame={id:j.id,...frame,step:j.live?.current,steps:j.live?.total};
+          }):undefined);
           current={id:j.id,cancel:()=>child.kill()};
           code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});
         }
@@ -982,7 +1062,8 @@ async function run(){
                 await exec(mediaCommand('ffmpeg'),['-nostdin','-v','error','-i',renderFile,'-vf','format=rgba,crop='+width+':'+height+':'+left+':'+top+':exact=1','-frames:v','1',resultFile],{windowsHide:true,signal:raster.signal});
               }
             }else{
-              if(finish)await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal,soundtrack);
+              if(action)await finishHistoryVideo(mediaCommand('ffmpeg'),sourceMovie,renderFile,resultFile,actionFrame,j.shot,raster.signal);
+              else if(finish)await finishSourceVideo(renderFile,resultFile,finishFrame,j.shot,raster.signal,soundtrack);
               await validateVideoOutput(resultFile,finishFrame,j.shot,raster.signal);
             }
             if(j.state==='cancelled')continue;
@@ -1002,6 +1083,7 @@ async function run(){
         }
       }catch(e){if(j.state!=='cancelled'){j.state='failed';j.error=e.message;}}
       finally{
+        if(liveFrame?.id===j.id)liveFrame=null;
         if(stopVram){jobMonitor=null;j.peakVram=stopVram();gpuNextRead=0;}
         if(log!==undefined)fs.closeSync(log);
         for(const file of temporary)fs.rmSync(file,{force:true});
@@ -1094,7 +1176,10 @@ function summary(j,outputAvailable=j.state==='done'?resultAvailable(j):undefined
   const model=oldComfy?j.comfy?.weights?.model??weights.model??(dwd||long?s.model:x2Weights.model):dwd?dwdCheckpoint(s):x2?weights.model||x2Weights.model:long?weights.model||s.model:s.model;
   const lora=oldComfy?j.comfy?.weights.adapter??weights.adapter??(dwd||long?dwdAdapter:x2Weights.adapter):dwd?dwdAdapterFor(s):x2?weights.adapter||x2Weights.adapter:long?weights.adapter||dwdAdapter:s.lora;
   const continuation=standardWindows(s)||long||x2&&j.continuation?longLabel(j.continuation??s.presetSettings?.longBackend??longBackendFor(s)):dwd?longLabel(j.continuation??'none'):undefined;
-  return {id:j.id,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,peakVram:j.peakVram,live:j.live,apiProgress:j.apiProgress,exported:j.exported,exportError:j.exportError};
+  const preview=j.state==='running'&&liveFrame?.id===j.id?
+    {seq:liveFrame.seq,step:liveFrame.step,steps:liveFrame.steps}:undefined;
+  const chainFrame=j.chainSource?assets.get(s.first):undefined;
+  return {id:j.id,chainSource:j.chainSource,chainFrame,preview,videoAction:s.videoAction?.kind,backend:j.backend||'cli',checkpointFile:j.checkpointFile,continuation,continuationReason:j.continuationReason,continuationReport:j.continuationReport,backendStage:j.backendStage,shotId:s.id,projectId:s.projectId,name:s.name,customTitle:s.customTitle,copyCount:s.copyCount,mode:s.mode,state:j.state,outputAvailable,created:j.created,started:j.started,ended:j.ended,error:j.error,model,lora,extraLoras:s.extraLoras,strength:dwd&&!oldComfy?1:s.strength??1,frames:s.frames,width:j.comfy?.width??s.width,height:j.comfy?.height??s.height,steps:s.steps,seed:j.seedUsed,observed,peakVram:j.peakVram,live:j.live,apiProgress:j.apiProgress,exported:j.exported,exportError:j.exportError};
 }
 function engineSelection(assets=runtimeStatus(dataRoot)){
   const options=engineChoices.map(id=>{
@@ -1181,8 +1266,10 @@ const server=http.createServer(async(req,res)=>{
     }
     if(post&&p==='/api/check-weight'){
       const data=await jsonBody(req);if(!path.isAbsolute(data.path||''))fail('絶対パスを指定してください。');
-      const file=weight(models,'',data.path);
-      return reply({path:file,bytes:checkpointInfo(file)?.bytes});
+      let file;
+      try{file=weight(models,data.group==='text_encoders'?'text_encoders':'',data.path);}
+      catch(error){fail(error.message);}
+      return reply({path:file,bytes:fs.statSync(file).isDirectory()?encoderBytes(file):checkpointInfo(file)?.bytes});
     }
     if(post&&p==='/api/scan'){
       const {folder}=await jsonBody(req);
@@ -1190,7 +1277,7 @@ const server=http.createServer(async(req,res)=>{
       try{dir=directory(relocateModelPath(folder,preferences.retiredModelRoots,models));}
       catch(error){fail(error.message);}
       const sizes={},groups={};
-      for(const group of ['diffusion_models','loras','text_encoders','vae','adapters','refmods']){
+      for(const group of ['diffusion_models','loras','text_encoders','plato_keys','model_patches','vae','adapters','refmods']){
         sizes[group]=Object.create(null);
         groups[group]=scan(dir,group,sizes[group]);
       }
@@ -1263,6 +1350,10 @@ const server=http.createServer(async(req,res)=>{
       return reply(await engineDoctor(feature?.exe||runtimeFor(id),library,feature));
     }
     if(!post&&p==='/api/jobs')return reply(historyFeed.read(u.searchParams.get('since')));
+    if(post&&p==='/api/chain'){
+      const {shots,links,join}=await jsonBody(req);
+      return reply(await enqueue(shots,{links,join}));
+    }
     if(post&&p==='/api/sequence')return reply(sequence(await jsonBody(req)));
     if(post&&p==='/api/jobs')return reply(await enqueue(await jsonBody(req)));
     if(post&&p==='/api/last-frame')return reply(await previousFrame((await jsonBody(req)).id));
@@ -1285,7 +1376,7 @@ const server=http.createServer(async(req,res)=>{
     const [,section,id,action]=p.split('/');
     if(post&&section==='media'&&action==='delete'){
       const a=lookup(id);
-      const used=[...jobs.values()].filter(j=>!j.removedFromHistory&&[j.shot.first,j.shot.last,j.shot.sound,j.shot.mask,j.shot.edit?.mask,...(j.shot.refs||[]),...(j.shot.keyframes||[]).map(key=>key.id)].includes(id));
+      const used=[...jobs.values()].filter(j=>!j.removedFromHistory&&[j.shot.first,j.shot.last,j.shot.sound,j.shot.mask,j.shot.controlNet?.media,j.shot.edit?.mask,...(j.shot.refs||[]),...(j.shot.keyframes||[]).map(key=>key.id)].includes(id));
       if(used.length)fail('生成履歴で使用中です。プロジェクトの素材棚から外せます。',409);
       // Removing the index first prevents a failed file operation leaving a selectable broken asset.
       const metadata=path.join(media,id+'.json');
@@ -1296,10 +1387,18 @@ const server=http.createServer(async(req,res)=>{
     if(!post&&section==='media'&&assets.has(id)){const a=lookup(id);return serveFile(req,res,mediaPath(a),mime[a.ext]);}
     if(section==='jobs'&&jobs.has(id)){
       const j=jobs.get(id);
+      if(!post&&action==='video-info')return reply(await videoSource(id));
+      if(!post&&action==='preview'){
+        res.setHeader('Cache-Control','no-store');
+        if(j.state!=='running'||liveFrame?.id!==id)fail('プレビュー画像がありません。',404);
+        res.writeHead(200,{'Content-Type':'image/png','Content-Length':liveFrame.bytes.length,
+          'X-Tela-Preview-Seq':String(liveFrame.seq)});
+        return res.end(liveFrame.bytes);
+      }
       if(!post&&action==='filmstrip'&&j.state==='done'&&['fl','ref'].includes(j.shot.mode))return serveFile(req,res,await thumbnail(j,true),'image/jpeg');
       if(post&&action==='folder'){await reveal(j.exported&&fs.existsSync(j.exported)?path.dirname(j.exported):path.dirname(resultPath(j)));return reply({ok:true});}
       if(!post&&action==='thumbnail'&&j.state==='done')return serveFile(req,res,await thumbnail(j),'image/jpeg');
-      if(!post&&action==='details')return reply({comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,referenceLora:j.referenceLora,upscale:j.upscale,speechClarityApplied:j.speechClarityApplied,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
+      if(!post&&action==='details')return reply({controlModel:j.controlModel,comfy:j.comfy,continuumBuild:j.continuumBuild,continuationResult:j.continuationResult,componentHistory:j.backend==='comfy'||j.shot.mode==='sequence'?undefined:componentHistory(j,logSample(j.id)),shot:j.shot,requestedSize:j.requestedSize,referenceFrames:j.referenceFrames,referenceLora:j.referenceLora,upscale:j.upscale,speechClarityApplied:j.speechClarityApplied,attention:j.attention,sourceFrame:j.sourceFrame,geometry:j.geometry,runtime:j.runtime,args:j.args,request:j.request,residency:j.resident&&{reused:j.resident.reused,reloaded:j.resident.reloaded,startupMs:j.resident.startupMs,pid:j.resident.pid},sourceIds:j.sourceIds,outputPath:resultPath(j),...summary(j)});
       if(!post&&action==='log')return reply({text:recentLogs(id)});
       if(!post&&action==='result'&&j.state==='done')return serveFile(req,res,resultPath(j),j.shot.mode==='still'?'image/png':'video/mp4');
       if(post&&action==='remove-history'){
@@ -1323,7 +1422,7 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     const files={'/':['index.html','text/html; charset=utf-8'],'/ui.js':['ui.js','text/javascript; charset=utf-8'],'/studio.css':['studio.css','text/css'],'/ez.css':['ez.css','text/css']};
-    for(const f of ['shot-inputs.js','prompt-assist.js','timeline.js','editor.js','resolution.js','x2.js','dwd.js','continuation.js','presets.js','duration.js','locale.js','en.js','video-comparison.js','setup-panel.js','model-library.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
+    for(const f of ['native-options.js','video-actions.js','live-preview.js','shot-inputs.js','prompt-assist.js','timeline.js','editor.js','resolution.js','x2.js','dwd.js','continuation.js','presets.js','duration.js','locale.js','en.js','video-comparison.js','setup-panel.js','model-library.js'])files['/'+f]=[f,'text/javascript; charset=utf-8'];
     if(!post&&Object.hasOwn(files,p)){const [f,t]=files[p];return serveFile(req,res,path.join(studio,f),t);}
     fail('見つかりません。',404);
   }catch(e){if(res.destroyed)return;if(!res.headersSent){res.statusCode=e.status||500;reply({error:e.message});}else res.destroy();}

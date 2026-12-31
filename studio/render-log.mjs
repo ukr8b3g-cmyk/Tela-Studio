@@ -11,7 +11,15 @@ export function inspectRenderLog(text){
   const phase = phases.findLastIndex(([,pattern])=>pattern.test(text));
   const perf=[...text.matchAll(/^\[tela:perf\][ \t]+([^\r\n]+)/gm)].at(-1)?.[1]??'';
   const blocks=/\bstreamed_blocks=(\d+)\/(\d+)\b/.exec(perf);
-  const cache=[...text.matchAll(/^cache[ \t]+prompt=(hit|miss)\b/gm)].at(-1);
+  const cacheRows=[...text.matchAll(/^cache[ \t]+prompt=(hit|miss)\b[^\r\n]*/gm)];
+  const cache=cacheRows.at(-1),encodeParts={};
+  for(const [row] of cacheRows){
+    for(const [,kind,state] of row.matchAll(/\b(prompt|sheet|guide|sound|keyframes)=(hit|miss)\b/g)){
+      const counts=encodeParts[kind]??={hits:0,total:0};
+      counts.total++;
+      if(state==='hit')counts.hits++;
+    }
+  }
   const disk=/^codecs[ \t]+preload_codecs degraded to disk(?: \(reason=(\w+))?/m.exec(text);
   const parks=/\bheap_parks=(\d+)\b/.exec(perf);
   const stages=/\benc=([\d.]+)s dit=([\d.]+)s vae=([\d.]+)s\b/.exec(perf);
@@ -25,7 +33,8 @@ export function inspectRenderLog(text){
   return {
     qkvChunk,
     ...(blocks&&+blocks[2]>0&&+blocks[1]<=+blocks[2]?{blocks:{total:+blocks[2],streamed:+blocks[1],resident:+blocks[2]-+blocks[1]}}:{}),
-    ...(cache?{promptCache:cache[1]}:{}),
+    ...(cache?{promptCache:cache[1],encodeParts}:{}),
+    ...(/^text_encoder\s+prompt_cache=hit\b/m.test(text)?{promptDiskHit:true}:{}),
     ...(disk?{codecDiskFallback:disk[1]||'disk'}:{}),
     ...(parks?{heapParks:+parks[1]}:{}),
     stageSeconds:stages?{encode:+stages[1],dit:+stages[2],vae:+stages[3]}:undefined,
@@ -95,7 +104,7 @@ export function spectralResult(args,log){
 
 // The released CLI emits its live callback counters in terminal HUD rows.
 // Keep only stage changes and diagnostics, not repeated ANSI preview frames.
-export function captureHud(stream,write,update){
+export function captureHud(stream,write,update,filter){
   let tail='',previous='';
   stream.setEncoding('utf8');
   function consume(raw){
@@ -110,12 +119,12 @@ export function captureHud(stream,write,update){
     const loading=/\bloading\s+.*?\b(\d+)\/(\d+)\s+blocks/i.exec(line);
     if(loading){const file=plain.split('·').at(-1).trim();if(loading[1]===loading[2]&&/\.safetensors$/i.test(file))write('loaded_checkpoint '+file);return;}
     if(/\bgpu[ \t]+.*\(sm_|spark_(?:fallback|skipped)|\bspectral\b|\bcontext_window\b|\bsfumato\s*-\s*tela v|\battention[ \t]+(?:Spark fidelity|dense|execution_step=)/.test(line)){write(line);return;}
-    if(/^model (?:text_encoder|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=/.test(line)){write(line);return;}
-    if(/\bdecode (?:image_vae|video_vae|dwd_head):|\bcache prompt=(?:hit|miss)\b|\btext_encoder prefix=/.test(line)){write(line);return;}
+    if(/^model (?:text_encoder|plato_key|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=/.test(line)){write(line);return;}
+    if(/\bdecode (?:image_vae|video_vae|dwd_head):|\bcache\s+prompt=(?:hit|miss)\b|\btext_encoder\s+(?:prefix=|prompt_cache=hit)/.test(line)){write(line);return;}
     if(/^(?:steppe\s+steps=|codecs\s+preload_codecs degraded to disk)/.test(line)){write(line);return;}
     if(/^(compute|vram|loading|calibrat|sfumato|rendering|encode\s|decode\s|✓)/i.test(line))return;
     if(/(?:\[tela|error|fail|tela:|saved |loaded|LoRAs|weights\s|render\s+render|stages )/i.test(line))write(line);
   }
-  stream.on('data',chunk=>{const lines=(tail+chunk).split(/[\r\n]+/);tail=lines.pop();for(const line of lines)consume(line);});
+  stream.on('data',chunk=>{const lines=(tail+(filter?filter(chunk):chunk)).split(/[\r\n]+/);tail=lines.pop();for(const line of lines)consume(line);});
   stream.on('end',()=>{if(tail)consume(tail);});
 }

@@ -1,18 +1,20 @@
 # Tela Studio · 実験版
 
-[English](README.md) · [Windows x64版 v0.1.0-beta.15](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.15)
+[English](README.md) · [Windows x64版 v0.1.0-beta.16](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.16)
 
 Tela Studioは、[Tela](https://github.com/sfumato-ai/tela)を使ってMiniMax H3の音声付き動画を自分のPCで作るWindowsアプリです。ComfyUIは不要です。
 
 <img src="docs/screenshots/studio-overview-ja.png" width="760" alt="開始画像、プロンプト、タイムラインを表示したTela Studioの全体画面">
 
-**beta.15** · LM Studioで開始・終了画像からプロンプトを作れます。RTX 5060 Ti 16 GBでモデルを常駐させ、入力キャッシュを無効にして[5.17秒の動画を3本](#常駐後の3回平均)生成したところ、保存まで **平均34.97秒** でした。
+**beta.16** では、前のショットの最終フレームを次の開始画像に使って[連続生成](#連続生成)できます。生成中は中央で映像を確認でき、完成後は[履歴から動画を延長したり、音声だけを作り直したり](#動画延長と音声再生成)できます。
 
-[セットアップ](#1-起動と自動セットアップ) · [AI文作成](#lm-studioでプロンプトを作る) · [今回の動画と計測](#秋の橋の作例と計測結果) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
+**計測例（beta.14）**　RTX 5060 Ti 16 GBでモデルを常駐させ、入力キャッシュを無効にして[5.17秒の動画を3本](#常駐後の3回平均)生成したところ、保存まで **平均34.97秒** でした。
+
+[セットアップ](#1-起動と自動セットアップ) · [AI文作成](#lm-studioでプロンプトを作る) · [秋の橋の作例と計測](#秋の橋の作例と計測結果) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
 
 ## 1. 起動と自動セットアップ
 
-1. [`Tela-Studio-v0.1.0-beta.15-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Studio-v0.1.0-beta.15-win-x64.zip)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
+1. [`Tela-Studio-v0.1.0-beta.16-win-x64.zip`](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.16/Tela-Studio-v0.1.0-beta.16-win-x64.zip)を、書き込み可能なフォルダーに解凍します。`Start Tela Studio.cmd` を開くと、開始画像とプロンプト入りの作例がブラウザーに開きます。Node.jsは対応版があれば再利用し、なければアプリ内に導入します。
 2. **設定 → セットアップ** でCUDAを選びます。通常は **自動** のまま **導入内容を確認** を押し、内容を確認して **インストールを実行** でTela v0.6.3を導入します。FFmpegかFFprobeがなければ **動画ツールをセットアップ** を選びます。Visual C++ x64がない場合はこの画面からMicrosoftのインストーラーを開けます。
 3. 生成方式の初期値は **モデルを常駐（tela serve）** です。**設定 → 生成・VRAM → 生成方式** でショットごとの起動にも切り替えられます。上部の **解放** で常駐モデルを解放できます。
 
@@ -52,6 +54,26 @@ Windows x64で、NVIDIAドライバーの対応CUDAが13以上ならcu134、そ�
 | [steppe_h3_video_259M_4step.safetensors](https://huggingface.co/TensorForger/Steppe-H3-Video/blob/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors) · 520 MB | `latent_upscale_models/` | Steppeのアップスケール用4ステップ重み |
 
 CodecOPSDは **音声・参照 → 参照トークン → CodecOPSD** からセットアップを開きます。Steppeは **アップスケール → Steppe** の **セットアップ…** を押します。どちらも確認後に、足りない重みと対応エンジンをStudioから取得できます。
+
+### 機能別の追加モデル
+
+次のファイルは使いたい機能の分だけ手動で用意します。通常の動画生成や連続生成には不要です。モデルフォルダーの中に下表のフォルダーを作り、ファイルを置いてから **再読み込み** を押します。
+
+| 用途 | ファイル | 配置先 |
+| --- | --- | --- |
+| 小型テキストエンコーダー | Qwen3-VLの2B・4B・8Bのいずれかと、そのモデルからH3への変換に対応する [Plato Key](https://github.com/sfumato-ai/tela/blob/v0.6.3/docs/cli.md#L663-L681) | 本体は `text_encoders/`、変換用のキーは `plato_keys/` |
+| ControlNetで構図や動きを指定 | [minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors) · 4.53 GB | `model_patches/` |
+| Viggleで人物を置換 | [viggle_remake_swap_pruned_int8_convrot.safetensors](https://huggingface.co/Viggle/Viggle-Remake/blob/7e5be143702dd53b9154482de673b8519ed2d4d6/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` |
+| Viggleで動画を編集 | [viggle_remake_edit_pruned_int8_convrot.safetensors](https://huggingface.co/Viggle/Viggle-Remake/blob/7e5be143702dd53b9154482de673b8519ed2d4d6/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) · 20.97 GB | `diffusion_models/` |
+
+**モデル・LoRA** の **テキストエンコーダー** と **Plato Key** を対で選びます。分割版は `model.safetensors.index.json` と全分割ファイルを同じサブフォルダーに置きます。通常のH3用32Bではキーは不要です。ここで選ぶのは動画生成用のエンコーダーです。プロンプトを作るLM Studioのモデルは別に設定します。
+
+<details>
+<summary>テキストエンコーダーとPlato Keyの選択欄</summary>
+
+<img src="docs/screenshots/studio-native-model-ja.png" width="420" alt="テキストエンコーダーとPlato Keyの選択欄">
+
+</details>
 
 ## 3. 最初の動画を生成
 
@@ -166,10 +188,10 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 
 | 場所 | できること |
 | --- | --- |
-| 上部バー | 保存、生成、履歴と設定。実行中と待機中の件数、経過時間、常駐状態を表示します。**中止** は実行中の1件だけを止め、待機中のジョブは次から順番に進みます。 |
-| 素材棚・プレビュー | 画像・動画・音声を追加し、開始画像・終了画像・参照欄にドラッグします。素材や生成結果を選ぶと中央で確認できます。 |
+| 上部バー | 保存、生成、履歴と設定。実行中・待機中の件数、経過時間、常駐状態を表示します。**中止** で実行中の1件を止めても、独立したジョブは続きます。 |
+| 素材棚・プレビュー | 画像・動画・音声を追加し、開始画像・終了画像・参照欄にドラッグします。**ライブプレビュー** をオンにすると、生成途中の映像が中央に表示されます。素材の選択中は表示を一時停止します。 |
 | ショット編集 | プロンプト、ネガティブプロンプト、目標秒数、縦横比、画素数を設定します。秒数は **5・10・15秒** の候補から選ぶか、数値を直接入力します。**出力解像度** を開くと、幅・高さと動画品質（CRF）を設定できます。 |
-| タイムライン | ショットの追加・複製・並べ替え・削除と、再生位置の移動ができます。生成済みの動画は **動画を連結** で並び順どおり1本に保存します。画面の境界はドラッグして調整できます。 |
+| タイムライン | ショットの追加・複製・並べ替え・削除と再生位置の移動ができます。**連続生成…** で次のショットへの引き継ぎを設定します。すでに生成済みの動画は **動画を連結** で1本にできます。画面の境界はドラッグして調整できます。 |
 | Studio設定 | 表示言語は日本語・英語・自動から選択します。自動はシステムのロケールに従います。**一般・保存** で出力先と、直接保存・指定したサブフォルダーへの保存を選べます。 |
 
 <details>
@@ -178,6 +200,10 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 <img src="docs/screenshots/studio-resolution-ja.png" width="610" alt="ショット編集の縦横比、出力解像度、CRF、Steppe倍率">
 
 </details>
+
+### ライブプレビュー
+
+中央の **プレビュー → ライブプレビュー** をオンにして動画を生成します。常駐方式では生成中の映像を確認でき、ショットごとに起動する方式では実際のサンプリングステップに合わせて更新します。Steppeと音声再生成は対象外です。
 
 ### Steppeアップスケール
 
@@ -195,6 +221,10 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 | AnyFlow 2.0 Ref2VA · 4ステップ | Ref2VAとAnyFlow Ref2VA LoRA（約2.78 GB） | Euler、4ステップ、Telaの計算、CFG 1、Shift 12/3 |
 | AnyFlow 2.0 T2VA · 4ステップ | FL2VA/T2VAとAnyFlow T2VA LoRA（約2.78 GB） | Euler、4ステップ、Telaの計算、CFG 1、Shift 12/3 |
 | LightX2V · 8ステップ | FL2VAとTurbo 8ステップ用LoRA（取得一覧の版は約1.96 GB） | Euler、8ステップ、LightX2Vのsigma列、CFG 1、Shift 6/3 |
+| Viggle Remake · 人物置換 | Swap専用モデル、LoRAなし | Euler、6ステップ、Swap用sigma列、CFG 1、Shift 12/3 |
+| Viggle Remake · 動画編集 | Edit専用モデル、LoRAなし | Euler、6ステップ、Edit用sigma列、CFG 1、Shift 12/3 |
+
+**Viggle** は、動画ショットの **参照素材** に元動画を1本と参照画像を追加して使います。人物を差し替えるなら **人物置換**、参照画像とプロンプトに沿って映像を変えるなら **動画編集** を適用します。設定の確認後、専用モデルに切り替わり、元動画の音声を使います。**元動画の尺・比率** で縦横比を合わせ、元動画の長さに収まるフレーム数を選べます。
 
 **AnyFlow 2.0 T2VA · 4ステップ**を適用すると、**QKV分割**と**声を明瞭にする**がオフになります。適用後はそれぞれ**高速化** と **音声・参照**で変更できます。**履歴 → 詳細**には、指定したQKV分割、実行時のQKV分割、音声補正の適用結果が表示されます。
 
@@ -228,6 +258,21 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 
 </details>
 
+### エンコード再利用とメモリ管理
+
+**高速化 → メモリ・再利用** を開きます。
+
+- **エンコード再利用** は初期値でオンです。同じプロンプトや素材の変換結果を再利用できます。入力処理も含めて時間を比較するときはオフにします。**履歴 → 詳細** で実際に再利用された項目を確認できます。
+- **コーデック常駐** は常駐方式でテキストエンコーダーとVAEをシステムメモリに保持します。**DiT配置** を **RAM退避** にすると、処理の合間にVRAMを空ける代わりに転送が増えます。
+- **Refiner配置** と **ディスク退避先** も個別に指定できます。ディスクを使う場合は空きのある既存フォルダーを選びます。Plato Key、ControlNet、RefinerのRAM配置を使う場合はSteppeをオフにします。
+
+<details>
+<summary>エンコード再利用とメモリの配置</summary>
+
+<img src="docs/screenshots/studio-native-memory-ja.png" width="420" alt="エンコード再利用とメモリの配置">
+
+</details>
+
 出力音声は **音声・参照 → 音声** で選びます。標準の生成音声、発話向けの生成音声、ガイド動画や別ファイルの音を使う **素材の音声を使う** が選べます。
 
 <img src="docs/screenshots/studio-audio-refs-ja.png" width="450" alt="生成音声と参照素材の設定">
@@ -253,6 +298,34 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 
 </details>
 
+### 連続生成
+
+1. タイムラインに動画ショットを2つ以上並べ、**連続生成…** を開きます。
+2. 2本目以降は、動きを続けるショットで **前の最終フレーム** を選びます。場面を切り替えるときは、そのショットの開始画像を残します。変更は今回の生成だけに適用されます。
+3. 1本の動画にもまとめる場合は **完了後に連結** をオンにして **連続生成** を押します。各ショットの動画も残ります。
+
+前のショットが失敗したり中止されたりすると、その映像が必要なショットと連結処理はスキップされます。独立したショットは続きます。
+
+<details>
+<summary>ショットごとの開始画像と完了後の連結</summary>
+
+<img src="docs/screenshots/studio-native-chain-ja.png" width="510" alt="ショットごとの開始画像と完了後の連結">
+
+</details>
+
+### ControlNet
+
+**音声・参照 → ControlNet** をオンにし、制御モデルと、奥行きやポーズなどを示す画像・動画を選びます。**強度** と、生成工程のどこで効かせるかを **開始比率** と **終了比率** で指定します。例えば0から0.75なら最初の75%に適用されます。
+
+[対応条件](https://github.com/sfumato-ai/tela/blob/v0.6.3/docs/cli.md#L413-L423)は動画用のH3 INT8またはBF16、単一区間です。参照トークンは **すべて** を選び、参照専用LoRA、参照KVキャッシュとStep Cacheは外します。部分再生成、FaceFix、音声再生成との同時使用には対応していません。
+
+<details>
+<summary>ControlNetの制御素材・強度・適用範囲</summary>
+
+<img src="docs/screenshots/studio-native-control-ja.png" width="420" alt="ControlNetの制御素材・強度・適用範囲">
+
+</details>
+
 ## 7. 履歴、部分再生成、動画比較
 
 - **履歴** で生成時間、実際に使ったモデルとLoRA、設定、保存先を確認できます。結果をショットに使うほか、設定を引き継いで再生成できます。MP4の削除後も **出力ファイルなし** から当時の設定を参照できます。
@@ -271,6 +344,17 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 
 </details>
 
+### 動画延長と音声再生成
+
+**履歴** で保存済みの動画を選び、使いたい操作を開きます。元の動画は残り、結果は新しい履歴に保存されます。
+
+- **動画延長** では続きのプロンプトと **延長秒数** を入力します。追加分は17フレーム単位に丸められます。音声付きで39フレーム以上の動画なら、**音声の引き継ぎ** で末尾39フレームの映像と音声を使って続きを生成できます。オフでも元の区間の音声は残ります。
+- **音声再生成** ではセリフや環境音をプロンプトに書きます。元動画の映像と尺はそのまま、音声だけを作り直します。
+
+**元動画の設定** または **現在のショットの設定** からモデル、通常のLoRA、サンプラーを引き継ぎ、**保存尺** を確認して **キューに追加** を押します。開始画像や参照素材は引き継ぎません。
+
+**beta.16の確認範囲**　CPUで設定の受け渡し、キューと履歴、模擬エンジンとの通信を確認しました。FFmpegで22フレームの動画3本を66フレームに連結し、2か所とも前の最終フレームが次の開始画像に一致しました。今回の新機能のGPU速度と画質は未計測です。
+
 ## CodecOPSDと発話向け音声
 
 ### CodecOPSDを使う
@@ -279,7 +363,7 @@ RAMに保持すると候補作成と切り替えに3.42秒多くかかりまし�
 2. 初回は、不足しているファイルの導入確認が表示されます。CodecOPSDは公式Windows版のTela v0.6.3で動作します。Steppeを有効にしたショットは、CodecOPSD併用時も含め、選択したCUDAに対応する専用版v0.5.18を使います。専用の参照LoRA（**2.62 GB**）は必要に応じて取得し、ショットのモデルフォルダー内の `loras/` に保存します。
 3. CodecOPSDを選んだショットは、セットアップ済みの対応エンジンで実行されます。手元に互換LoRAがあれば **参照LoRA** で指定できます。ライブラリ内に `codecopsd_minimax_h3_ref2va.safetensors` が1本あれば自動で選ばれます。Pika 6ステップで生成する場合は通常のRef2VA用Pika LoRAも使います。確認画面は **セットアップ…** から開き直せます。
 
-**参照トークン → すべて**で、同じショットを全トークンに切り替えられます。CodecOPSDを使った場合は**履歴 → 詳細**に、参照専用LoRAと実際のトークン数が残ります。 [CodecOPSDの開発元](https://github.com/Kiteretsu77/CodecOPSD) · [参照専用LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [エンジンのソースとライセンス](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Steppe-CodecOPSD-v0.5.18-source.zip)
+**参照トークン → すべて**で、同じショットを全トークンに切り替えられます。CodecOPSDを使った場合は**履歴 → 詳細**に、参照専用LoRAと実際のトークン数が残ります。 [CodecOPSDの開発元](https://github.com/Kiteretsu77/CodecOPSD) · [参照専用LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [エンジンのソースとライセンス](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.16/Tela-Steppe-CodecOPSD-v0.5.18-source.zip)
 
 ### 生成した声を明瞭にする
 

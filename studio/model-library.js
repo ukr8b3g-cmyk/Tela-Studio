@@ -24,6 +24,7 @@ export function relocateModelLibrary(shot,retired,destination){
   if(next.model)next.model=move(next.model);
   if(next.lora)next.lora=move(next.lora);
   if(next.codecLora)next.codecLora=move(next.codecLora);
+  if(next.controlNet?.file)next.controlNet={...next.controlNet,file:move(next.controlNet.file)};
   if(Array.isArray(next.extraLoras))next.extraLoras=next.extraLoras.map(lora=>({...lora,file:move(lora.file)}));
   if(next.engineConfig)next.engineConfig=files(next.engineConfig);
   if(next.engineConfig?.components)next.engineConfig.components=files(next.engineConfig.components);

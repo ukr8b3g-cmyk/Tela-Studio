@@ -23,12 +23,14 @@ export function resolveComponents(version,exe,args){
     const list=explicit&&explicit!=='auto'?[explicit]:names;
     for(const name of list){
       const file=path.resolve(root,group,name);
-      if(!fs.statSync(file,{throwIfNoEntry:false})?.isFile())continue;
+      const stat=fs.statSync(file,{throwIfNoEntry:false});
+      if(!stat?.isFile()&&!(key==='text-encoder'&&stat?.isDirectory()))continue;
       files[key]={path:file,target:fs.realpathSync.native(file)};
       break;
     }
   }
   record('text-encoder','text_encoders',[defaults411['text-encoder']]);
+  if(flags.has('--plato-key'))record('plato-key','plato_keys',[]);
   record('video-vae-decode','vae',['minimax_h3_video_vae_int8_convrot.safetensors']);
   const fallback=files['video-vae-decode']?.path;
   record('video-vae','vae',['minimax_h3_video_vae_fp16.safetensors',...(fallback?[fallback]:[])]);
@@ -54,7 +56,7 @@ export async function snapshotComponents(exe,args,env=process.env){
 
 function loggedComponents(log){
   const components={};
-  for(const match of log.matchAll(/^\s*model (text_encoder|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=(.+?) \[[^\]\r\n]+\]\s*$/gm)){
+  for(const match of log.matchAll(/^\s*model (text_encoder|plato_key|video_vae|video_vae_decode|image_vae|audio_vae|tokenizer|dwd_adapter)=(.+?) \[[^\]\r\n]+\]\s*$/gm)){
     components[match[1].replaceAll('_','-')]=match[2];
   }
   return components;
@@ -93,10 +95,11 @@ export function componentHistory(job,log){
   const dwd=/\bdecode dwd_head:/.test(log);
   const complete=job.state==='done';
   const times=Object.fromEntries([...log.matchAll(/\b(prompt|sheet|keyframe|guide|sound)_ms=([\d.]+)/g)].map(m=>[m[1],Number(m[2])]));
-  for(const key of ['text-encoder','video-vae','video-vae-decode','image-vae','audio-vae','tokenizer','dwd-adapter']){
+  for(const key of ['text-encoder','plato-key','video-vae','video-vae-decode','image-vae','audio-vae','tokenizer','dwd-adapter']){
     const entry=snapshot[key],observed=logged[key],observedEntry=observed&&entry?.path!==observed?{path:observed}:entry;
     let file=observedEntry?.path||selected[key]||'',target=observedEntry?.target||'',status=observedEntry?'resolved':selected[key]?'specified':'unknown';
     const flag=flags.get('--'+key);
+    if(key==='plato-key'&&!file&&!flag)continue;
     if(!file&&flag&&flag!=='auto'){file=flag;status='specified';}
     if(!file&&knownDefaults&&defaults411[key]){
       file=path.join(flags.get('--models'),key==='text-encoder'?'text_encoders':'vae',defaults411[key]);status='fromArgs';

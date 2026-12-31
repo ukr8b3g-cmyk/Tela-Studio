@@ -1,4 +1,4 @@
-const speechFilter=[
+export const speechFilter=[
   'highpass=f=75',
   'equalizer=f=360:t=q:w=0.85:g=-2.5',
   'equalizer=f=2600:t=q:w=0.85:g=3.5',

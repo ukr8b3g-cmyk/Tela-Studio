@@ -6,14 +6,28 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 
 const exec=promisify(execFile);
-export const roles={'text-encoder':'text_encoders','video-vae':'vae','video-vae-decode':'vae','image-vae':'vae','audio-vae':'vae','dwd-adapter':'adapters'};
+export const roles={'text-encoder':'text_encoders','plato-key':'plato_keys','video-vae':'vae','video-vae-decode':'vae','image-vae':'vae','audio-vae':'vae','dwd-adapter':'adapters'};
 const supported=name=>/\.safetensors$/i.test(name);
+// A Hugging Face Qwen directory is one encoder. Never offer individual shards
+// of an indexed model as separate selectable encoders.
+const shardIndex='model.safetensors.index.json';
+function encoderDirectory(dir){
+  return [shardIndex,'model.safetensors'].some(name=>fs.statSync(path.join(dir,name),{throwIfNoEntry:false})?.isFile());
+}
+export function encoderBytes(dir){
+  return fs.readdirSync(dir).filter(supported).reduce((sum,name)=>sum+(fs.statSync(path.join(dir,name),{throwIfNoEntry:false})?.size||0),0);
+}
 export function scan(root,group,sizes){
   const base=path.join(root,group),files=[];
   function visit(dir){
     for(const e of fs.readdirSync(dir,{withFileTypes:true})){
       const file=path.join(dir,e.name);
-      if(e.isDirectory())visit(file);
+      if(group==='text_encoders'&&(e.isDirectory()||e.isSymbolicLink()&&fs.statSync(file,{throwIfNoEntry:false})?.isDirectory())&&
+          fs.statSync(path.join(file,shardIndex),{throwIfNoEntry:false})?.isFile()){
+        const name=path.relative(base,file);
+        files.push(name);
+        if(sizes)sizes[name]=encoderBytes(file);
+      }else if(e.isDirectory())visit(file);
       else if(supported(e.name)){
         const stat=fs.statSync(file,{throwIfNoEntry:false});
         if(!stat?.isFile())continue;
@@ -28,8 +42,13 @@ export function scan(root,group,sizes){
   return files;
 }
 export function weight(root,group,name){
-  if(typeof name!=='string'||!supported(name))throw Error('互換性のあるsafetensorsファイルを選んでください。');
+  if(typeof name!=='string'||!name)throw Error('互換性のあるsafetensorsファイルを選んでください。');
   const file=path.resolve(root,group,name);
+  if(group==='text_encoders'&&fs.statSync(file,{throwIfNoEntry:false})?.isDirectory()){
+    if(!encoderDirectory(file))throw Error('モデル本体または分割インデックスを含むエンコーダーフォルダーを選んでください。');
+    return file;
+  }
+  if(!supported(name))throw Error('互換性のあるsafetensorsファイルを選んでください。');
   if(!fs.statSync(file,{throwIfNoEntry:false})?.isFile())throw Error('ファイルが見つかりません。 '+file);
   return file;
 }
