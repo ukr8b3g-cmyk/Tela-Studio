@@ -1,0 +1,136 @@
+{
+  "tested": "2027-01-01 JST",
+  "studio": "v0.1.0-beta.14",
+  "baseCommit": "dff0102a8306b2da859c8495f3235fc3039356e4",
+  "engine": "tela v0.6.3 cu134",
+  "device": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti 16 GB",
+    "driver": "616.92",
+    "cpu": "AMD Ryzen 9 3900X",
+    "ramGiB": 64,
+    "os": "Windows 11 Pro build 26300"
+  },
+  "measurement": {
+    "time": "Studio job start through MP4 save, including crop and speech processing. No prompt drafting or model loading in the timed interval.",
+    "peak": "Whole-device VRAM sampled every 250 ms. Mean of three per-job peaks.",
+    "cache": "The isolated benchmark launcher passed --encode-cache=off to tela serve. All five engine input cache fields reported misses on each run. The same process, prepacked text encoder weights and two CPU-prepared input images were reused.",
+    "protocol": "One render per prompt after warm-up. Same start image, end image and reference voice. Only the prompt changed. Two setup runs excluded.",
+    "review": "Listened to the full audio of each clip and checked the line count. No music."
+  },
+  "inputs": [
+    {
+      "role": "first",
+      "sha256": "55524b43861f1f64f96b73dd5800a6cc0033d826a6f99212ba10599c3cecedef"
+    },
+    {
+      "role": "last",
+      "sha256": "3aafcfd5f61b539a0a93a85daef54e700d2f8aa56c1deba37b813517b9c40c47"
+    },
+    {
+      "role": "voice",
+      "sha256": "5a13c59234f14f81196879ae77220ea894fe00280ea9c2d49d7de9ae490648bf"
+    }
+  ],
+  "settings": {
+    "checkpoint": "Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_pruned_int8_convrot.safetensors",
+    "lora": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors",
+    "method": "fold",
+    "strength": 1,
+    "components": {
+      "text-encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "video-vae": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "video-vae-decode": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "audio-vae": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "seed": 42,
+    "sampler": "euler",
+    "scheduler": "engine",
+    "steps": 4,
+    "cfg": 1,
+    "videoShift": 12,
+    "audioShift": 3,
+    "attentionPrecision": "auto",
+    "budget": "12gb",
+    "sparkRequested": true,
+    "spectral": "on",
+    "spectralSchedule": "custom",
+    "spectralStages": "0.5@0,1@2",
+    "sparkMinRows": 0,
+    "sparkWarmup": 0,
+    "sparkTopk": 0.15,
+    "chunked": false,
+    "internalSizes": [
+      [
+        352,
+        480
+      ],
+      [
+        672,
+        896
+      ]
+    ],
+    "width": 660,
+    "height": 888,
+    "requestedSeconds": 5,
+    "frames": 124,
+    "fps": 24,
+    "crf": 16,
+    "videoCodec": "H.264",
+    "audio": "generate",
+    "audioCodec": "AAC 32000 Hz stereo",
+    "speechClarity": true
+  },
+  "runs": [
+    {
+      "video": "lanterns.mp4",
+      "sha256": "8ce1a9b091383d7d4af67b1be352890c2472736f04bc14242c9394ce4e9a573f",
+      "poster": "lanterns.jpg",
+      "prompt": "subject_definitions: The adult woman is the only speaker. <Audio 1> is the voice reference.\n\nsummary: A fox-eared woman notices the lantern reflections and shares a quiet observation.\n\nretention_analysis: Visual: fully_preserved. Audio: use reference for voice timbre. <Audio 1>: reference (voice).\n\ndetailed_description: [Shot 1] A static shot of an adult woman with fox ears and a fox tail, wearing a blue jacket over a white turtleneck, holding a single orange maple leaf. She glances toward the river, then turns her eyes to the viewer. She (S1) says <d>[English] The lanterns look like stars on the water.</d> A small smile settles on her face. The camera remains fixed throughout.\n\noverall_soundscape: Faint river ambience.\n\nnon_diegetic_music: N/A",
+      "promptSHA256": "c17b375be92fd0c6d275e2445937114a9718d1add96dcfd165f13ebfaf1c6210",
+      "spokenLine": "The lanterns look like stars on the water.",
+      "audibleCount": 1,
+      "repeat": false,
+      "seconds": 34.992,
+      "peakMiB": 13740,
+      "peakGiB": 13.41796875,
+      "workerReused": true,
+      "engineInputCache": "cache prompt=miss sheet=miss guide=miss sound=miss keyframes=miss overlap=on"
+    },
+    {
+      "video": "moon.mp4",
+      "sha256": "1276ac5a68dd7cfcab5f981068efc2575d18f3e134476a5cc2a0af13eea2b1c1",
+      "poster": "moon.jpg",
+      "prompt": "subject_definitions: The adult woman is the only speaker. <Audio 1> is the voice reference.\n\nsummary: A fox-eared woman glances up at the moon and asks a gentle question.\n\nretention_analysis: Visual: fully_preserved. Audio: use reference for voice timbre. <Audio 1>: reference (voice).\n\ndetailed_description: [Shot 1] A static shot of an adult woman with fox ears and a fox tail, wearing a blue jacket over a white turtleneck, holding a single orange maple leaf. She briefly looks up toward the moon, then returns her gaze to the viewer. She (S1) says <d>[English] Can you see the moon between those branches?</d> She tilts her head slightly and smiles. The camera remains fixed throughout.\n\noverall_soundscape: Faint river ambience.\n\nnon_diegetic_music: N/A",
+      "promptSHA256": "cf3119c18bf0037a51a7d8ae0e6df8f7ea442e3873b4c31c7f1c8efd09e878b2",
+      "spokenLine": "Can you see the moon between those branches?",
+      "audibleCount": 1,
+      "repeat": false,
+      "seconds": 34.989,
+      "peakMiB": 13797,
+      "peakGiB": 13.4736328125,
+      "workerReused": true,
+      "engineInputCache": "cache prompt=miss sheet=miss guide=miss sound=miss keyframes=miss overlap=on"
+    },
+    {
+      "video": "leaf.mp4",
+      "sha256": "a0bd3b192e79d146cbe1ae06afac20f8d8b760da12beb648f1ac3b2681ba355c",
+      "poster": "leaf.jpg",
+      "prompt": "subject_definitions: The adult woman is the only speaker. <Audio 1> is the voice reference.\n\nsummary: A fox-eared woman studies a maple leaf and makes a small promise.\n\nretention_analysis: Visual: fully_preserved. Audio: use reference for voice timbre. <Audio 1>: reference (voice).\n\ndetailed_description: [Shot 1] A static shot of an adult woman with fox ears and a fox tail, wearing a blue jacket over a white turtleneck, holding a single orange maple leaf. She gently lifts the maple leaf and looks from its tip to the viewer. She (S1) says <d>[English] I'll save this little autumn leaf for you.</d> She relaxes her hand and gives a warm smile. The camera remains fixed throughout.\n\noverall_soundscape: Faint river ambience.\n\nnon_diegetic_music: N/A",
+      "promptSHA256": "dafa283f66e6add4f2b8d595b0e39c9ac1f17a630b11efa65cd16b06f6d2a203",
+      "spokenLine": "I'll save this little autumn leaf for you.",
+      "audibleCount": 1,
+      "repeat": false,
+      "seconds": 34.929,
+      "peakMiB": 13730,
+      "peakGiB": 13.408203125,
+      "workerReused": true,
+      "engineInputCache": "cache prompt=miss sheet=miss guide=miss sound=miss keyframes=miss overlap=on"
+    }
+  ],
+  "summary": {
+    "renders": 3,
+    "meanSeconds": 34.97,
+    "meanPeakGiB": 13.433268,
+    "clipsWithExactlyOneUtterance": 3
+  }
+}
