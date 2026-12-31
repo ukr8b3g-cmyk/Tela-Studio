@@ -279,7 +279,7 @@ Set the soundtrack under **Audio & Refs → Audio**. Use the standard generated 
 2. On first use, Studio offers to install missing components. CodecOPSD is built into the official Tela v0.6.3 Windows engine. Shots with Steppe enabled use the dedicated v0.5.18 build for the selected CUDA version, including when combined with CodecOPSD. The **2.62 GB** reference LoRA is downloaded when needed and goes in `loras/` under the shot’s model folder.
 3. Studio selects the CodecOPSD runtime for shots using CodecOPSD. An existing compatible reference LoRA can be selected under **Reference LoRA**. A single copy of `codecopsd_minimax_h3_ref2va.safetensors` in the library can be selected automatically. Keep the usual Ref2VA Pika LoRA for the six-step workflow. The setup button reopens the download review at any time.
 
-Use **Reference Tokens → All** to run the same shot with all tokens. **History → Details** records the selected reference LoRA and the measured token counts when CodecOPSD is active. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine source and licenses](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/tag/v0.1.0-beta.14)
+Use **Reference Tokens → All** to run the same shot with all tokens. **History → Details** records the selected reference LoRA and the measured token counts when CodecOPSD is active. [CodecOPSD project](https://github.com/Kiteretsu77/CodecOPSD) · [Reference LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) · [Engine source and licenses](https://github.com/ukr8b3g-cmyk/Tela-Studio/releases/download/v0.1.0-beta.15/Tela-Steppe-CodecOPSD-v0.5.18-source.zip)
 
 ### Clarify generated speech
 
