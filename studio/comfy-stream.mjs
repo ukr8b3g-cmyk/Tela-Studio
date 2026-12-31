@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {x2WorkingSize,x2AttentionFor} from './x2.js';
 import {presetValues} from './presets.js';
 import {longSchedule} from './continuation.js';
-import {dwdSchedule,dwdModel,dwdAdapter,dwdGraph,dwdRunSettings} from './dwd.js';
+import {dwdSchedule,dwdCheckpoint,dwdAdapter,dwdGraph,dwdRunSettings} from './dwd.js';
 
 const template=JSON.parse(fs.readFileSync(new URL('./piflow-x2-api.json',import.meta.url),'utf8'));
 export const comfyWeights={
@@ -98,7 +98,7 @@ export class ComfyStream {
   async render({id,shot,seed,first,last,file,signal,log,onState,modelPaths,customWeights}){
     if(!/^[a-f0-9-]{36}$/.test(id))throw Error('生成IDが無効です。');
     const dwd=shot.schedule===dwdSchedule,long=shot.schedule===longSchedule;
-    const weights={...comfyWeights,...(dwd?{model:dwdModel,adapter:dwdAdapter,decodeVae:null}:{}),...customWeights,
+    const weights={...comfyWeights,...(dwd?{model:dwdCheckpoint(shot),adapter:dwdAdapter,decodeVae:null}:{}),...customWeights,
       ...(shot.audio==='none'&&!long?{audioVae:null}:{})};
     const p=presetValues(shot);
     let worker;
@@ -129,7 +129,7 @@ export class ComfyStream {
       const firstImage=first?await upload(first,'first'):null,lastImage=last?await upload(last,'last'):null;
       const graph=long?continuumGraph({shot,seed,first:firstImage,last:lastImage,id,weights,preset:p}):structuredClone(template);
       if(!long){
-        if(dwd)dwdGraph(graph);
+        if(dwd)dwdGraph(graph,weights.model);
         else if(x2AttentionFor(shot)==='dense'){
           graph['30'].inputs.model=graph['20'].inputs.model;
           delete graph['20'];

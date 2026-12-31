@@ -1,0 +1,11 @@
+subject_definitions: Adult woman with fox ears and tail, wearing a blue jacket, white turtleneck, black pants, and a sword on her belt. <Audio 1> (voice reference).
+
+summary: An adult woman with fox features holds a maple leaf, looks up, wishes before the last leaf falls, and smiles.
+
+retention_analysis: Visual: Fully preserved. Audio: Use <Audio 1> for voice timbre and weak reference for the spoken line.
+
+detailed_description: [Shot 1] The adult woman holds a maple leaf in her right hand, initially looking down at it. She then raises her gaze to look directly at the viewer. She (S1) speaks the line <d>[English] Make a wish before the last leaf falls.</d> Finally, she smiles. The camera remains fixed throughout the sequence.
+
+overall_soundscape: Faint river ambience.
+
+non_diegetic_music: N/A

@@ -7,10 +7,29 @@ body.h3ez-studio .ez-timeline{max-height:210px;min-height:150px;padding:9px 18px
 @media(max-width:850px){.workspace{grid-template-columns:145px minmax(170px,1fr) minmax(270px,1fr)}body.h3ez-studio .ez-assets{grid-template-columns:1fr}}
 @media(max-width:670px){body.h3ez-studio{height:auto;overflow:auto}main{display:block}header.ez-top,footer{flex-wrap:wrap}.workspace{display:flex;flex-direction:column}.ez-library{max-height:250px}.ez-assets{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))!important}.ez-monitor{min-height:185px!important}.ez-inspector{border-top:1px solid var(--line)}.ez-timeline .section{flex-wrap:wrap}.ez-timeline{min-height:180px!important}footer{position:sticky;bottom:0;z-index:2}#notice:not(:empty){width:100%}#summary{display:none}}
 
-body.h3ez-studio main{grid-template-rows:58px 38px minmax(0,1fr) 7px auto auto}
-#progressStrip{display:flex;align-items:center;gap:12px;background:#202332;padding:4px 18px;border-bottom:1px solid #3c4356;font-size:12px}
+body.h3ez-studio main{grid-template-rows:auto auto minmax(0,1fr) 7px auto auto}
+body.h3ez-studio header.ez-top{min-height:0;padding:7px 14px;gap:6px 10px}
+@media (max-width:1150px){
+  body.h3ez-studio header.ez-top{padding:6px 9px;gap:4px 6px}
+  body.h3ez-studio .ez-top button{padding-inline:8px}
+  #summary{display:none}
+}
+#progressStrip{display:flex;align-items:center;min-height:30px;flex-wrap:wrap;gap:3px 12px;background:#202332;padding:4px 18px;border-bottom:1px solid #3c4356;font-size:12px}
 #phaseName{min-width:6em;max-width:35%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #phaseBar{height:8px;flex:1;accent-color:#aa89fa}#elapsed,#queued{font-variant-numeric:tabular-nums;white-space:nowrap}
+body.h3ez-studio #progressStrip :is(#queued,#cancelCurrent){min-height:22px;padding:1px 7px;font:inherit;line-height:1.3;flex:none}
+#queued{display:inline-flex;gap:8px;align-items:center}
+#queueBreakdown{color:#c7d0df}
+#historyDialog .joblist.queueView{display:flex;flex-direction:column;gap:5px}
+#jobs.queueView .resultCard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 12px}
+.queuePosition{grid-row:1/3;font-variant-numeric:tabular-nums;min-width:2ch;text-align:center}
+.queueView .resultCard>.takeControls{grid-column:3;grid-row:1/3;margin:0}
+.queueView .resultCard>small{grid-column:2}
+@media(max-width:560px){
+  #jobs.queueView .resultCard{grid-template-columns:auto minmax(0,1fr)}
+  .queueView .resultCard>.takeControls{grid-row:3;grid-column:2}
+  #progressStrip #phaseName{max-width:100%}
+}
 .modelBox{background:#202638;border:1px solid #444967;border-radius:7px;padding:10px;display:grid;gap:6px}.modelBox small,#aspectInfo{overflow-wrap:anywhere}
 .loraRow,.aspectRow{display:grid;gap:7px;align-items:end;grid-template-columns:minmax(0,1fr) 6em}.aspectRow{grid-template-columns:minmax(0,1fr) auto}
 .assetWrap{position:relative;min-width:0}.assetWrap .ez-asset{width:100%}body.h3ez-studio .assetRemove{position:absolute;right:3px;top:3px;background:#181a24de;color:white;padding:0;width:24px;min-height:24px;border-radius:50%}
@@ -25,7 +44,13 @@ dialog{color:inherit;background:#1a202c;border:1px solid #505a70;border-radius:1
 #historyDialog .joblist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(185px,100%),1fr));gap:10px;max-height:60vh;padding:4px}
 .resultCard{min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#222836}
 .resultCard.used{border-color:var(--accent)}.resultCard>button:first-child{height:95px;width:100%;padding:0;overflow:hidden;background:#10131a}.resultCard img{width:100%;height:100%;object-fit:contain}
-.resultCard>strong,.modelBox summary small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.resultCard .takeControls{margin-top:auto;font-size:12px}
+.modelBox summary small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.resultCard .takeControls{margin-top:auto;font-size:12px}
+body.h3ez-studio .takeControls .removeHistory{margin-left:auto;border-color:transparent;background:transparent;color:#bdc6d8}
+body.h3ez-studio .takeControls .removeHistory:hover{border-color:#7b6070;color:#ffd0ce}
+body.h3ez-studio #unassignTake{margin-left:auto;padding:3px 8px;min-height:28px;font-size:12px}
+#historyDialog>.section{flex-wrap:wrap}
+#historyDialog #jobCount{font-variant-numeric:tabular-nums}
+#paths,#diagnosis{font:12px/1.6 Consolas,monospace}
 .resultTime{font-variant-numeric:tabular-nums}
 .modelBox{display:block;padding:7px 9px}.modelBox summary small{display:inline-block;max-width:62%;vertical-align:bottom;margin-left:7px}
 body.h3ez-studio .ez-inspector{gap:6px}
@@ -60,7 +85,7 @@ body.h3ez-studio .ez-timeline{display:grid;grid-template-columns:minmax(0,1fr) a
 [data-drop-label].over{position:relative}.over[data-drop-label]::after{content:attr(data-drop-label);pointer-events:none;position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:#302844ed;color:white;font-size:12px}.over.insertBefore{box-shadow:inset 4px 0 #ffbf75!important}.over.insertAfter{box-shadow:inset -4px 0 #ffbf75!important}#appendDrop.over{position:absolute}
 @media(max-width:1100px){.ez-timeline #total{display:none}.ez-timeline .section,.trackTools{gap:3px}}
 @media(max-width:820px){body.h3ez-studio .ez-timeline{display:flex}.ez-timeline>.section{order:0}#timeScroll,.stillTrack{order:2}.trackTools{order:1}}
-@media(min-width:821px) and (max-height:820px){body.h3ez-studio main{grid-template-rows:46px 26px minmax(0,1fr) 7px auto auto}.h3ez-studio header.ez-top{min-height:0;padding-block:4px}body.h3ez-studio .ez-inspector,body.h3ez-studio .ez-preview{padding:8px 12px}.ez-inspector>details{padding-block:5px}.ez-inspector .ez-prompt{height:70px}footer{padding-block:5px}}
+@media(min-width:821px) and (max-height:820px){body.h3ez-studio header.ez-top{padding-block:4px}body.h3ez-studio .ez-inspector,body.h3ez-studio .ez-preview{padding:8px 12px}.ez-inspector>details{padding-block:5px}.ez-inspector .ez-prompt{height:70px}footer{padding-block:5px}}
 
 .resizeLine{position:absolute;top:0;bottom:0;pointer-events:none;border-left:2px solid #ffbf75;color:#ffcf94;background:#151923dd;height:fit-content;padding:1px 4px;font-variant-numeric:tabular-nums}
 #head{pointer-events:auto;width:8px}
@@ -78,33 +103,98 @@ body.h3ez-studio .ez-timeline{display:grid;grid-template-columns:minmax(0,1fr) a
 #residentInfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:8px 0 0}
 #residentInfo dt{color:#adb7d1}#residentInfo dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 #phaseBar{min-width:30px}
-@media(min-width:821px){#progressStrip{padding-block:1px;gap:8px}#phaseName{max-width:24%}}
-@media(max-width:820px){body.h3ez-studio main{grid-template-rows:auto auto minmax(0,1fr) 7px auto auto}#progressStrip{flex-wrap:wrap;row-gap:3px}#residentStrip{flex:1 0 100%;padding:0;border:0}#stripModel,#stripLora{max-width:18vw}#residentSummary{flex-shrink:1}}
+@media(min-width:821px){#progressStrip{padding-block:1px;gap:3px 8px}#phaseName{max-width:24%}}
+@media(max-width:820px){#residentStrip{flex:1 0 100%;padding:0;border:0}#stripModel,#stripLora{max-width:18vw}#residentSummary{flex-shrink:1}}
 @media(max-width:440px){#residentStrip{gap:4px}#residentSummary{gap:3px}#stripModel,#stripLora{max-width:12vw}#stripMemory,#stripTimer{font-size:11px}}
 
-/* Put the base shot settings in reading order and keep advanced settings collapsed. */
+/* Shot settings */
 .modelPresetRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:end}
 .generationPresetRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+.presetHeading,.resultHeading{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+#presetStatus,.resultHeading small{white-space:nowrap}
+#presetStatus[data-state="pending"]{color:var(--ink,#edf1fa);font-weight:600}
+.resultHeading strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resultHeading small{font-variant-numeric:tabular-nums}
 .promptSettings{display:grid;gap:4px}
-.promptHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
-body.h3ez-studio #negativePromptButton{min-height:26px;padding:2px 7px;font-size:12px}
+.promptHeading{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.promptHeading>label{margin-right:auto}
+body.h3ez-studio .promptSettings button{min-height:27px;padding:3px 8px;font-size:12px;white-space:nowrap}
+.promptTools,#lmVersion{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+#lmVersion{gap:0}
+#lmSource{border-radius:5px 0 0 5px}
+#lmAI{border-radius:0 5px 5px 0;margin-left:-1px}
+body.h3ez-studio #lmVersion [aria-pressed=true]{position:relative;background:#3e365c;color:#fff;border-color:#a08adc}
+body.h3ez-studio #lmVersion #lmSource[aria-pressed=true]{background:#293e59;border-color:#7fa9db}
+#lmInfo{margin-left:auto;font-size:12px;color:#b9c6dc}
+#promptEditor{width:min(960px,94vw);max-height:94vh}
+#promptEditorName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#promptEditor .section{margin-bottom:10px}
+#promptEditor #promptExpand{display:none}
+body.h3ez-studio #promptEditor #prompt{width:100%;box-sizing:border-box;height:clamp(180px,54vh,680px);line-height:1.65;font-size:16px;resize:vertical}
+#promptEditor .promptSettings{gap:8px;grid-template-columns:minmax(0,1fr)}
+#promptEditor #negative{width:100%;box-sizing:border-box}
+body.h3ez-studio #lmDialog .check{display:flex;align-items:center;gap:5px;width:fit-content}
+body.h3ez-studio #lmDialog .check input[type=checkbox]{width:auto;flex:none}
+#lmDialog{width:min(660px,94vw)}
+#lmDialog .section{margin:0 0 12px}
+#lmDialog .lmGrid{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#lmDialog #lmCustom{margin-inline-start:6px;color:#bdcce1}
+#lmDialog #lmSent{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;margin:0;font:inherit;font-size:13px}
+#lmDialog #lmVariants{margin-bottom:6px}
+#lmDialog #lmCheck,#lmChanged{color:#ffce90}
+#lmChanged[hidden],#lmVersion[hidden]{display:none!important}
+#lmDialog .lmLine,#lmDialog .lmActions{display:flex;align-items:end;flex-wrap:wrap;gap:6px}
+#lmDialog .lmActions{align-items:center;justify-content:flex-end}
+#lmDialog .lmLine label{flex:1 1 200px;min-width:0}
+#lmDialog :is(select,textarea,input){width:100%;min-width:0;box-sizing:border-box}
+#lmDialog textarea{font:inherit;line-height:1.45;padding:8px;resize:vertical}
+#lmDialog summary{cursor:pointer;font-size:13px;min-height:24px}
+#lmDialog #lmExtraImages{display:flex;gap:5px;max-width:min(45%,224px);overflow-x:auto}
+#lmDialog #lmPreview,#lmDialog #lmExtraImages img{flex:none;width:48px;height:48px;object-fit:contain;border-radius:4px;background:#0f131c}
+#lmDialog :is(#lmProgress,#lmStats){margin-right:auto;font-size:12px;color:#bac8de;overflow-wrap:anywhere}
+#lmDialog #lmProgress[data-error]{color:#ffbcac}
+#lmDialog #lmResult{border-top:1px solid #384154;padding-top:9px}
+#lmDialog #lmResult .lmActions{margin-top:8px}
+#lmDialog [hidden]{display:none!important}
 #negativePromptButton[aria-expanded="true"]>span{display:inline-block;transform:rotate(90deg)}
 #negative{width:100%;box-sizing:border-box;resize:vertical}
 .settingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end}
-.settingGrid:has(>#videoQuality[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 .audioSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr));gap:6px}
 .audioSettings:has(>label[hidden]):not(:has(>label:not([hidden]))){display:none}
-#telaSparkField{align-items:center;min-height:30px}
-#generationPanel{padding-block:6px}
-#generationPanel>.settings{gap:8px;padding-top:8px}
-#generationBrief{margin-left:5px}
-#generationPanel[open] #generationBrief{display:none}
-#presetParameters:not([hidden]){padding-block:4px}
-#presetParametersBody{padding-top:4px}
+#telaSparkField,#sparkReuseField,#speechClarityField{align-items:center;min-height:32px;align-self:end}
+#generationPanel>.settings>.two,#speedSettings .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#speedSettings :is(.two,.settingGrid){align-items:end;margin-top:8px}
+#speedSettings h3{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;font-weight:600;font-size:12px}
+#speedSettings h3::after{content:"";flex:1;border-top:1px solid var(--line)}
+#speedSettings #spectralTuning:has(#spectralStagesField[hidden]){grid-template-columns:1.25fr 1fr .8fr}
+#generationPanel>.settings{gap:8px}
+#generationBrief{min-width:0;margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#generationPanel>.settings>#samplerRow{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+@container (max-width:355px){
+  #generationPanel>.settings>#samplerRow{grid-template-columns:minmax(0,1fr)}
+}
+.presetButtons,.savePresetOptions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#generationPreset{min-width:0;text-overflow:ellipsis}
+#generationPresetDialog{width:min(420px,94vw)}
+#generationPresetForm{display:grid;gap:10px}
+.savePresetOptions{gap:8px 18px;justify-content:flex-start}
+.savePresetOptions label{display:inline-flex;align-items:center;gap:5px}
+@container (max-width:300px){
+  .generationPresetRow{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:400px){
+  .generationPresetRow .presetHeading{flex-wrap:wrap;gap:0 5px}
+  body.h3ez-studio .presetButtons button{min-height:28px;padding:3px 8px}
+}
+@container (max-width:380px){
+  #speedSettings #spectralTuning:has(#spectralStagesField[hidden]),#cacheTuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #spectralTuning:has(#spectralStagesField[hidden])>label:first-of-type,#cacheTuning>label:first-of-type{grid-column:1/-1}
+}
+
 .shotSetup,#sizePanel{
   display:grid;align-items:end;gap:5px 8px;min-width:0;
 }
-.shotSetup{grid-template-columns:minmax(0,1fr) minmax(135px,.8fr) auto}
+.shotSetup{grid-template-columns:minmax(0,1fr) minmax(145px,.85fr) max-content}
 .shotSetup:has(#durationLabel[hidden]) .nameField{grid-column:1/-1}
 #sizePanel{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(100px,.8fr)}
 .ez-inspector :is(.shotSetup,#sizePanel) label,.sizeControl,#durationLabel{gap:3px}
@@ -117,13 +207,13 @@ body.h3ez-studio #negativePromptButton{min-height:26px;padding:2px 7px;font-size
 #steppeField{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #steppeSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
 #steppeDims{font-size:12px;color:#c4ccdc;font-variant-numeric:tabular-nums}
-.durationCaption{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.durationCaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px}
 .durationCaption label{white-space:nowrap}
 #durationActual{white-space:nowrap;font-variant-numeric:tabular-nums}
 #chunkField{align-items:center;min-height:32px;white-space:nowrap}
 #chunkField input{margin:0}
-@container (max-width:350px){
-  .shotSetup{grid-template-columns:minmax(0,1fr) minmax(145px,1fr)}
+@container (max-width:360px){
+  .shotSetup{grid-template-columns:minmax(0,1fr) minmax(115px,1.3fr)}
   #chunkField{grid-column:1/-1;min-height:24px}
 }
 .generationActions{display:flex;align-items:center;gap:6px;flex:none;margin-left:4px}
@@ -147,11 +237,6 @@ body.h3ez-studio :is(#durationMenu,#mpMenu,#budgetMenu,#prefBudgetMenu){width:34
   .panelBoundary:is(:hover,:active,:focus-visible){background:var(--line);outline:0}
   #timelineBoundary{cursor:row-resize;border-top:1px solid var(--line)}
   body.h3ez-studio .ez-timeline.resizedTimeline{height:var(--timeline-height);max-height:none}
-}
-@media(max-width:940px){
-  .h3ez-studio header.ez-top{flex-wrap:wrap;padding-block:4px}
-  body.h3ez-studio main{grid-template-rows:auto auto minmax(0,1fr) 7px auto auto}
-  #summary{display:none}
 }
 @media(max-width:670px){.panelBoundary{display:none}.generationActions{margin-left:0}}
 
@@ -206,8 +291,120 @@ body.h3ez-studio #generationError:not(:popover-open){display:none}
 #sizePanel .aspectRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #sizePanel #aspectSource{min-width:0;flex:1}
 #residentInfo #quickBackend{width:100%;margin-top:4px}
+#residentInfo #stripUnload{margin-top:8px;width:100%}
+#residentState{margin-right:auto}
 .keyframeMarker{position:absolute;width:8px;height:8px;top:5px;transform:translateX(-50%) rotate(45deg);background:var(--accent);border:1px solid #171a24;border-radius:1px;z-index:1}
 .refmodRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(52px,65px) minmax(52px,65px) auto;align-items:end;gap:5px;margin-bottom:5px}
 #pinRows .section{justify-content:space-between}
-#windowSettings .settingGrid,#speedSettings .settingGrid{margin-block:6px}
+/* One visible settings page per task. Switching pages leaves the inputs in place. */
+.studioTabs{display:flex;align-items:stretch;gap:2px;border-bottom:1px solid #424b60;flex-wrap:wrap}
+body.h3ez-studio .studioTabs [role=tab]{flex:1 0 auto;min-height:34px;margin-bottom:-1px;padding:6px 7px;border:0;border-radius:4px 4px 0 0;border-bottom:2px solid transparent;background:transparent;font:inherit;font-size:13px;color:#b8c2d6}
+body.h3ez-studio .studioTabs [role=tab]:hover{background:#282f40;color:#fff}
+body.h3ez-studio .studioTabs [aria-selected=true]{background:#2a2b43;border-color:#b49aff;color:#fff;font-weight:600}
+.studioTabs [role=tab]:focus-visible{outline:2px solid #beaaff;outline-offset:-3px}
+#shotTabs{position:sticky;top:0;z-index:2;background:#191e29;padding-top:3px}
+.shotPanel{min-width:0;padding:2px 0 6px}
+.shotPanel .two,.shotPanel .settings{min-width:0;grid-template-columns:minmax(0,1fr);padding-top:0}
+.shotPanel .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shotPanel :is(select,input,textarea){min-width:0}
+.shotPanel select{text-overflow:ellipsis}
+body.h3ez-studio #modelBrief{flex:0 1 auto;min-width:0;min-height:24px;padding:2px 6px;border:1px solid transparent;margin-left:auto;font-size:12px;color:#c1cce0;text-overflow:ellipsis;overflow:hidden;background:transparent}
+body.h3ez-studio #modelBrief:hover{border-color:#57637b;background:#282e3b}
+.ez-inspector>.section :is(h2,#position){flex-shrink:0}
+#modelPanel{display:grid;gap:10px;background:none;border:none}
+#modelPanel .settings{gap:8px}
+#modelPanel #modelPaths{padding-bottom:0}
+#modelPaths[open] summary{margin-bottom:8px}
+#speedSettings>.two:first-child{margin-top:0}
+#speedSettings h3{font-size:13px}
+#refControls,#refmodSettings[open],#windowSettings{display:grid;gap:8px}
+#refControls:not([hidden]),#refmodSettings{margin-top:10px}
+#windowSettings textarea{resize:vertical;min-height:84px;width:100%}
+#windowSettings .settingGrid{margin:0}
+#steppeField:not(:has(#steppeOptions[hidden])){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr)}
+#dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#steppeField{align-items:end}
+#steppeField input{min-width:0}
+#steppeField:has(#upscaleField[hidden]) #videoQuality{grid-column:1/-1}
+.generationPresetRow{border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.presetHeading{grid-column:1/-1;justify-content:start}
+.presetHeading label{white-space:nowrap;flex-shrink:0}
+#presetStatus{font-weight:600;flex-shrink:0}
+#presetStatus[data-state=modified]{color:#f1cb94}
+#presetStatus[data-state=applied]{color:#c9b9fc}
+@container (max-width:425px){
+  body.h3ez-studio #shotTabs [role=tab]{padding-inline:5px;font-size:12px}
+  #windowSettings .settingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #windowSettings .settingGrid label:last-child{grid-column:1/-1}
+}
+@container (max-width:350px){
+  .modelPresetRow{grid-template-columns:1fr auto}
+  .modelPresetRow>label{grid-column:1/-1}
+  body.h3ez-studio #saveModelPreset{justify-self:end}
+  #steppeField:not(:has(#steppeOptions[hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #steppeField:not(:has(#steppeOptions[hidden])) #videoQuality{grid-column:1/-1}
+}
+@container (max-width:300px){
+  #sizePanel{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sizePanel>.sizeControl{grid-column:1/-1}
+}
+@media(max-height:820px){body.h3ez-studio .ez-inspector #prompt{height:80px}}
+body.h3ez-studio .ez-inspector{scroll-padding-top:76px}
+/* Keep navigation and Save accessible when the download list or diagnostic log is long. */
+#settingsDialog[open]{--settings-top:max(5dvh, 50dvh - 345px);margin:var(--settings-top) auto auto;max-height:calc(95dvh - var(--settings-top));display:flex;flex-direction:column;width:min(620px,94vw);overflow:hidden;gap:12px;padding:16px}
+body.h3ez-studio #settingsTabs [role=tab]{flex:1 1 0;white-space:nowrap}
+#settingsDialog>.section,#settingsDialog>.actions{flex:none;margin:0}
+#settingsDialog>.actions{border-top:1px solid var(--line);padding-top:12px}
+#settingsDialog .preferencesBody{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px 6px 2px 1px}
+.preferencesPane{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.preferencesPane .two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.preferencesPane label{min-width:0;gap:5px}
+.preferencesPane :is(select,input:not([type=checkbox])){min-width:0;width:100%}
+.preferencesPane .check,#generationPresetDialog .check{display:flex;align-items:center;gap:6px}
+.preferencesPane h3{font-size:13px;margin:0;color:#c4ccdc}
+.preferencesPane pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.preferencesPane pre:empty,#setupFeedback:empty,.setupReview:empty,#setupFeedback small:empty{display:none}
+.prefsFolder,#residentPanel{border-top:1px solid var(--line);padding-top:13px;display:grid;gap:9px}
+#residentPanel{grid-template-columns:minmax(0,1fr)}
+#residentWeights{overflow-wrap:anywhere}
+.residentActions,.folderButtons,.downloadActions,.downloadChoice,.downloadManagement>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.residentActions,.downloadActions{justify-content:space-between}
+.setupChoice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#runtimeContent :is(p,details){margin:0}
+#runtimeContent p,#runtimeContent [data-runtime-setup]>div>div{margin-bottom:10px}
+#runtimeContent details[open]>summary,.downloadManagement[open]>summary{margin-bottom:8px}
+#runtimeContent details button,#setupFeedback button,.setupReview button,.downloadManagement button{margin:4px 6px 0 0;white-space:normal}
+#setupFeedback{overflow-wrap:anywhere}
+#setupFeedback small:not(:empty){display:block;padding-block:8px}
+.setupReview:not(:empty){overflow-wrap:anywhere;margin-top:8px;padding:10px 12px;border-radius:6px;border:1px solid #585678;background:#22263a}
+.setupReview p{margin:0}
+.downloadChoice{border-bottom:1px solid #343c4e;padding:8px 0}
+.downloadChoice label{flex:1 1 220px;overflow-wrap:anywhere}
+.downloadActions{padding:12px 0 4px}
+.downloadManagement{margin-top:8px}
+.downloadManagement>div{margin:8px 0}
+@media(max-width:560px){
+  #settingsDialog[open]{padding:12px;gap:8px}
+  .preferencesPane .two,.setupChoice{grid-template-columns:minmax(0,1fr)}
+  #settingsDialog .studioTabs [role=tab]{font-size:12px;padding-inline:5px}
+}
 #refModSources{min-height:6em}
+#audioPanel #soundRange{grid-column:1/-1;margin:0}
+#anchorField{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}
+#anchorRelease{width:min(9em,100%)}
+#refSizes>.two{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));margin-top:6px}
+#refSizes label{min-width:0;overflow-wrap:anywhere}
+#refSizes label:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#refSizes label:first-child input{display:block;margin-top:4px}
+
+/* Keep the media name, numbered reference and removal button available even
+   with all three input slots active in a short preview. */
+.ez-preview .slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;row-gap:4px}
+.ez-preview .slot>strong{overflow:hidden;text-overflow:ellipsis}
+.ez-preview .slotButtons{grid-area:1 / 2;min-width:0;max-width:100%}
+.ez-preview .slot .items{grid-column:1 / -1;flex-direction:column;max-height:60px;overflow-y:auto;overflow-x:hidden}
+.ez-preview .slot .items:empty{display:none}
+.ez-preview .slot .items>div{width:100%;max-width:none;min-width:0}
+.ez-preview .slot .items button{flex:none}
+.ez-preview .slotThumb{flex:none}
+.ez-preview #slots{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));max-height:150px;overflow-y:auto}

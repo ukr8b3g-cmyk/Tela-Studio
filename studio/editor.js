@@ -1,17 +1,49 @@
 import {text as tr} from './locale.js';
+export function orderedQueue(jobs,order){
+  const active=jobs.filter(j=>j.state==='running'||j.state==='waiting');
+  if(order){
+    const byId=new Map(active.map(j=>[j.id,j]));
+    return order.map(id=>byId.get(id)).filter(Boolean);
+  }
+  // Old servers return newest first and don't provide a queue index.
+  return active.reverse().sort((a,b)=>Number(b.state==='running')-Number(a.state==='running'));
+}
 export function editHistory(){
-  let current=null,key='',back=[],next=[];
-  const encode=p=>JSON.stringify(p),state=p=>JSON.stringify([p.shots,p.hiddenMedia]);
+  let current=null,projectId,content,key='',back=[],next=[];
+  const state=p=>JSON.stringify([p.shots,p.hiddenMedia]);
   function show(){document.getElementById('undo').disabled=!back.length;document.getElementById('redo').disabled=!next.length;}
   return {
-    reset(p){current=encode(p);key='';back=[];next=[];show();},
+    reset(p){
+      current=JSON.stringify(p);projectId=p.projectId;content=state(p);
+      key='';back=[];next=[];show();
+      return current;
+    },
     boundary(){key='';},
-    note(p,group=''){const value=encode(p),previous=current?JSON.parse(current):null;
-      if(!previous||previous.projectId!==p.projectId){this.reset(p);return;}
-      if(value===current)return;
-      if(state(previous)!==state(p)){if(!group||key!==group)back.push(current);if(back.length>100)back.shift();next=[];key=group;}
-      current=value;show();},
-    travel(forward){const source=forward?next:back,dest=forward?back:next;if(!source.length)return null;dest.push(current);current=source.pop();key='';show();return JSON.parse(current);}
+    note(p,group=''){
+      if(current===null||projectId!==p.projectId)return this.reset(p);
+      const value=JSON.stringify(p);
+      if(value===current)return current;
+      // Only the first keystroke of an edit group creates an undo entry.
+      if(group&&key===group){
+        content=null;
+      }else{
+        const previous=content??state(JSON.parse(current));
+        content=state(p);
+        if(previous!==content){
+          back.push(current);
+          if(back.length>100)back.shift();
+          next=[];key=group;show();
+        }
+      }
+      current=value;
+      return current;
+    },
+    travel(forward){
+      const source=forward?next:back,dest=forward?back:next;
+      if(!source.length)return null;
+      dest.push(current);current=source.pop();content=null;key='';show();
+      return JSON.parse(current);
+    }
   };
 }
 export function projectFiles({get,load,fresh,notice,guard}){

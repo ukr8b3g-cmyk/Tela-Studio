@@ -27,15 +27,18 @@ export function servePlan(args, shot){
       case '--ref': refs.push(value); break;
       case '--first-frame': case '--last-frame': case '--ref-mask': case '--canvas': case '--mask':
         body[key.slice(2).replaceAll('-','_')]=value; break;
+      case '--keyframe-until': body.keyframe_until=Number(value); break;
       case '--pins': case '--denoise': case '--facefix':
         body[key.slice(2)]=value; break;
       case '--audio':
-        if(['none','forced','generate'].includes(value))body.audio=value;
+        if(['none','forced','generate'].includes(value)||/^forced:\d+ms-\d+ms$/.test(value))body.audio=value;
         else refs.push(value);
         break;
       case '--models': case '--checkpoint': case '--lora': case '--text-encoder':
       case '--video-vae': case '--video-vae-decode': case '--image-vae': case '--audio-vae': case '--dwd-adapter': case '--tokenizer':
       case '--vram-budget': case '--sampler': case '--spark': case '--quant':
+      case '--spark-warmup': case '--spark-topk': case '--spark-min-rows':
+      case '--spark-reblock-reuse': case '--spectral':
       case '--ref-tokens': case '--knots': case '--shift':
       case '--window-frames': case '--window-overlap': case '--window-rope': case '--window-blend':
       case '--refmod': case '--ref-cache': case '--step-cache': case '--step-cache-thresh':
@@ -142,8 +145,8 @@ export class Resident {
     if(!w.stopping){w.stopping=true;w.child.kill();}
     return w.closed;
   }
-  async render(plan,modelRoot,signal,log,onState,exe=this.exe,env=process.env,serve0518=false,onProgress=()=>{}){
-    const key=JSON.stringify([exe,plan.options,plan.referenceLoraTarget,env.TELA_STEPPE_WEIGHTS,serve0518]);
+  async render(plan,modelRoot,signal,log,onState,exe=this.exe,env=process.env,useV1=false,onProgress=()=>{}){
+    const key=JSON.stringify([exe,plan.options,plan.referenceLoraTarget,env.TELA_STEPPE_WEIGHTS,useV1]);
     if(this.worker?.freeing)await this.worker.freeing.catch(()=>{});
     if(this.worker?.stopping||this.worker?.key!==key)await this.stop();
     signal.throwIfAborted();
@@ -151,11 +154,11 @@ export class Resident {
     const reused=!!w,begin=performance.now();
     if(!w){
       const port=await privatePort();signal.throwIfAborted();
-      const args=['serve','--listen','127.0.0.1:'+port,...plan.options,...(serve0518?['--allow-local-paths']:[])];
+      const args=['serve','--listen','127.0.0.1:'+port,...plan.options,...(useV1?['--allow-local-paths']:[])];
       const componentFiles=await snapshotComponents(exe,args,env);signal.throwIfAborted();
-      const workDir=serve0518?fs.mkdtempSync(path.join(path.resolve(this.cache),'tela-serve-')):null;
+      const workDir=useV1?fs.mkdtempSync(path.join(path.resolve(this.cache),'tela-serve-')):null;
       if(workDir)args.push('--work-dir',workDir);
-      const apiKey=serve0518?randomBytes(32).toString('hex'):undefined;
+      const apiKey=useV1?randomBytes(32).toString('hex'):undefined;
       const child=spawn(exe,args,{cwd:this.cwd,windowsHide:true,stdio:['ignore','pipe','pipe'],
         env:{...env,TELA_MODELS:modelRoot,TELA_CACHE:this.cache,...(apiKey?{TELA_API_KEY:apiKey}:{})}});
       w={child,port,key,apiKey,args,componentFiles,log,loadLines:[]};this.worker=w;
@@ -176,7 +179,8 @@ export class Resident {
           w.log?.(line);
           if(!w.health&&/\b(?:weights|LoRAs|gpu)[ \t]+/i.test(line))w.loadLines.push(line);
           if(/error|fail|tela:/i.test(line))w.lastError=line;
-          if(serve0518?line.startsWith('tela serve: ready model='):
+          // The listener opens before the model is ready. Both builds log readiness after loading.
+          if(useV1?/\bserve:?\s+ready model=/.test(line):
             line.includes('tela serve: listening on 127.0.0.1:'+port))listening();
         });
       }
@@ -193,7 +197,7 @@ export class Resident {
       const reloaded=!!w.released;
       w.reloading=reloaded;
       onState(reloaded?'解放したモデルを再読み込みして生成中':'常駐エンジンで生成中');
-      const result=serve0518
+      const result=useV1
         ?await (plan.body.frames===1?renderImageApi(w.port,plan.body,signal,w.apiKey):renderVideoApi(w.port,plan.body,signal,onProgress,w.apiKey))
         :await request(w.port,'/render',plan.body,'POST',w.apiKey);
       if(result.out!==plan.body.out)throw Error('Tela の出力先が一致しません。');

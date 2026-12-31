@@ -2,11 +2,15 @@ import {locale} from './locale.js';
 
 export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngineChanged,selectEngine,initialReview}={}){
   const previous=dialog.querySelector('[data-runtime-setup]');
-  const wasOpen=selectEngine||initialReview?true:previous?.open??true;
-  let downloadOpen=previous?.querySelector('[data-weight-downloads]')?.open??false;
-  let targetRoot=initialReview?modelRoot:(dialog.open?previous?.dataset.modelRoot:null)||modelRoot;
-  previous?.remove();
-  const panel=document.createElement('details');
+  const runtime=dialog.querySelector('#runtimeContent');
+  const downloads=dialog.querySelector('#downloadContent');
+  const feedback=dialog.querySelector('#setupFeedback');
+  const keep=dialog.open&&!initialReview;
+  const folderDraft=keep?downloads.querySelector('[data-destination]')?.value:null;
+  const offlineDraft=keep?runtime.querySelector('[data-offline]')?.value:null;
+  const chosen=keep?new Set([...downloads.querySelectorAll('input:checked')].map(input=>input.value)):new Set();
+  let targetRoot=keep&&previous?.dataset.modelRoot||modelRoot;
+  const panel=document.createElement('div');
   panel.dataset.runtimeSetup='';
   const t=(ja,en)=>locale()==='ja'?ja:en;
   function add(tag,text,parent){
@@ -15,11 +19,14 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     parent.append(node);
     return node;
   }
-  add('summary',t('実行環境のセットアップ','Runtime setup'),panel);
+  runtime.replaceChildren(panel);
+  downloads.replaceChildren();feedback.replaceChildren();
   const box=add('div','',panel);
-  const status=add('small','',panel);
+  const weights=add('div','',downloads);
+  weights.dataset.weightDownloads='';
+  const status=add('small','',feedback);
   status.setAttribute('role','status');
-  dialog.querySelector('#savePrefs').before(panel);
+  let restoreDrafts=keep;
   function button(parent,text,fn){
     const b=add('button',text,parent);b.type='button';
     b.onclick=async()=>{try{await fn();}catch(e){status.textContent=e.message;}};
@@ -29,9 +36,16 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     const state=await api('/api/setup/status'+(targetRoot?'?modelRoot='+encodeURIComponent(targetRoot):''));
     if(!panel.isConnected)return;
     panel.dataset.modelRoot=state.modelRoot;
-    box.replaceChildren();
+    box.replaceChildren();weights.replaceChildren();
+    feedback.replaceChildren(status);
     const assets=new Map(state.assets.map(a=>[a.id,a]));
-    const name=id=>({tela0518:'Tela v0.5.18 · cu134','steppe0518-cu134':'Tela v0.5.18 · Steppe・CodecOPSD · cu134','steppe0518-cu128':'Tela v0.5.18 · Steppe・CodecOPSD · cu128','tela0518-cu128':'Tela v0.5.18 · cu128',ffmpeg:'FFmpeg + FFprobe'})[id]||id;
+    const name=id=>{
+      if(id==='ffmpeg')return 'FFmpeg + FFprobe';
+      const asset=assets.get(id);
+      if(!asset)return id;
+      const cuda=state.engineOptions.find(o=>o.packageId===id)?.cuda;
+      return 'Tela v'+asset.version+' · '+(cuda||'Steppe · '+id.split('-').at(-1));
+    };
     if(state.vcRuntime.state!=='unsupported'){
       const runtime=state.vcRuntime;
       const label='Microsoft Visual C++ (x64)';
@@ -57,7 +71,8 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
         button(actions,t('再確認','Check again'),draw);
       }
     }
-    const label=add('label','CUDA',box);
+    const engineRow=add('div','',box);engineRow.className='setupChoice';
+    const label=add('label','CUDA',engineRow);
     const engine=add('select','',label);
     const selectedOption=id=>state.engineOptions.find(option=>option.id===id);
     const ready=id=>selectedOption(id)?.ready;
@@ -68,9 +83,9 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     }
     engine.value=selectEngine||state.engine;
     selectEngine=null;
-    label.title=engine.title=t('自動はNVIDIAドライバーが対応するCUDAを判定します。選択は次に追加するショットに適用します。SteppeとCodecOPSDも選択したCUDAビルドを使います。','Auto selects the build based on NVIDIA driver support. The selection applies to newly queued shots. Steppe and CodecOPSD use the selected CUDA build.')+(state.driverCuda?' · CUDA '+state.driverCuda:'');
+    label.title=engine.title=t('自動はNVIDIAドライバーが対応するCUDAを判定します。選択は次に追加するショットに適用します。CodecOPSDは通常版、Steppeは同じCUDAの専用版を使います。','Auto selects the build based on NVIDIA driver support. The selection applies to newly queued shots. CodecOPSD uses the standard engine. Steppe uses its own build for the same CUDA version.')+(state.driverCuda?' · CUDA '+state.driverCuda:'');
     const pick=async id=>{const selection=await api('/api/setup/engine',{id});onEngineChanged?.(selection);status.textContent=t('使用中：','In use: ')+engineName(selectedOption(id));};
-    const selectButton=button(box,'',async()=>{
+    const selectButton=button(engineRow,'',async()=>{
       if(!ready(engine.value))await review([selectedOption(engine.value).packageId||engine.value],[],engine.value);
       else {await pick(engine.value);await draw();}
     });
@@ -97,39 +112,42 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
     const more=add('details','',box);
     add('summary',t('追加機能・修復・オフライン導入','Optional features, repair and offline setup'),more);
     const folder=add('label',t('オフラインのZIPフォルダー（任意）','Offline ZIP folder (optional)'),more);
-    const offline=add('input','',folder);
+    const offline=add('input','',folder);offline.dataset.offline='';
+    if(restoreDrafts&&offlineDraft)offline.value=offlineDraft;
     const cudaPackages=new Set(state.engineOptions.filter(option=>option.cuda).map(option=>option.packageId));
     for(const id of ['ffmpeg',...cudaPackages,state.featureEngine.id]){
       const a=assets.get(id);
       if(!a)continue;
       button(more,name(id)+' · '+(a.ready?t('検査・修復','Verify and repair'):t('導入','Install')),()=>review([id],[],null,a.ready));
     }
-    const weights=add('details','',box);
-    weights.dataset.weightDownloads='';
-    weights.open=downloadOpen;
-    weights.ontoggle=()=>{downloadOpen=weights.open;};
-    add('summary',t('LoRAを取得','Download LoRAs'),weights);
-    const library=add('input','',add('label',t('モデルフォルダー（保存先）','Model folder (destination)'),weights));library.type='text';library.value=state.modelRoot;
-    button(weights,t('このフォルダーを確認','Check This Folder'),async()=>{targetRoot=library.value.trim()||modelRoot;await draw();});
+    const destination=add('div','',weights);destination.className='setupChoice';
+    const library=add('input','',add('label',t('モデルフォルダー（保存先）','Model folder (destination)'),destination));
+    library.type='text';library.dataset.destination='';
+    library.value=restoreDrafts&&folderDraft!=null?folderDraft:state.modelRoot;
+    button(destination,t('このフォルダーを確認','Check This Folder'),async()=>{targetRoot=library.value.trim()||modelRoot;await draw();});
     const selected=[];
     const size=bytes=>(bytes/1e9).toLocaleString(locale()==='ja'?'ja-JP':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' GB';
     for(const item of state.models.filter(entry=>entry.id.startsWith('loras/'))){
-      const row=add('div','',weights);
+      const row=add('div','',weights);row.className='downloadChoice';
       const label=add('label','',row);label.className='check';
-      const input=add('input','',label);input.type='checkbox';
+      const input=add('input','',label);input.type='checkbox';input.value=item.id;
+      input.checked=restoreDrafts&&chosen.has(item.id);
       label.append(document.createTextNode(item.label+' · '+size(item.bytes)));
       label.title=item.id;
       if(item.present)add('small',t('既存ファイルあり','File already present'),row);
       const link=add('a',t('利用条件','License'),row);link.href=item.license;link.target='_blank';link.rel='noopener';
       selected.push({item,input});
     }
-    const total=add('output','',weights);
-    const reviewWeights=button(weights,t('取得内容を確認','Review downloads'),async()=>review([],selected.filter(x=>x.input.checked).map(x=>x.item.id)));
+    restoreDrafts=false;
+    const actions=add('div','',weights);actions.className='downloadActions';
+    const total=add('output','',actions);
+    const reviewWeights=button(actions,t('取得内容を確認','Review downloads'),async()=>review([],selected.filter(x=>x.input.checked).map(x=>x.item.id)));
     const confirmBox=add('div','',box);
+    confirmBox.className='setupReview';
     const downloads=state.models.filter(item=>item.removable||item.partialBytes!==null);
     if(downloads.length){
       const management=add('details','',weights);
-      management.open=downloadOpen;
+      management.className='downloadManagement';
       add('summary',t('取得ファイルの管理','Manage Downloads'),management);
       for(const item of downloads){
         const row=add('div',item.label,management);
@@ -183,6 +201,8 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
       const folder=library.value.trim();
       const plan=await api('/api/setup/plan',{assets:ids,modelIds,offline:offline.value.trim(),modelRoot:folder,repair});
       if(!panel.isConnected||version!==reviewVersion)return;
+      const destination=modelIds.some(id=>id.startsWith('loras/'))?weights:box;
+      destination.append(confirmBox);
       if(modelIds.length){
         add('p',t('選んだファイルをダウンロードしますか？','Download the selected files?')+' '+size(plan.bytes),confirmBox);
         const files=add('ul','',confirmBox);
@@ -205,10 +225,11 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
         await watch(op,activate,modelIds.length?targetRoot:null,ids.includes('dwd'));
       });
       button(confirmBox,t('戻る','Back'),()=>confirmBox.replaceChildren());
+      confirmBox.scrollIntoView({block:'nearest'});
     }
     async function watch(op,activate,installedRoot=null,dedicated=false){
-      for(const el of box.querySelectorAll('button,select,input'))el.disabled=true;
-      const cancel=button(confirmBox,t('中止','Cancel'),()=>api('/api/setup/operations/'+op.id+'/cancel',{}));
+      for(const root of [box,weights])for(const el of root.querySelectorAll('button,select,input'))el.disabled=true;
+      const cancel=button(feedback,t('中止','Cancel'),()=>api('/api/setup/operations/'+op.id+'/cancel',{}));
       try{
         while(panel.isConnected&&!['ready','failed','cancelled'].includes(op.state)){
           status.textContent=name(op.asset||'')+' '+(op.total?Math.round(100*op.received/op.total)+'%':'');
@@ -227,9 +248,7 @@ export function openSetupPanel(dialog,api,{modelRoot,onWeightsInstalled,onEngine
       const {ids,modelIds,activate}=initialReview;
       initialReview=null;
       await review(ids,modelIds,activate);
-      confirmBox.scrollIntoView({block:'nearest'});
     }
   }
-  panel.open=wasOpen;
   draw().catch(e=>{status.textContent=e.message;});
 }

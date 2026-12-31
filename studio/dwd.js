@@ -1,15 +1,14 @@
 export const dwdSchedule='piflowDwd15';
 export const dwdSteps=4;
-export const dwdModel='PRISM_DMAD_PDMD_int8.safetensors';
 export const dwdNativeModel='minimax_h3_fl2va_pruned_int8_convrot.safetensors';
 export const dwdAdapter='pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors';
 
 export const dwdCheckpoint=shot=>shot.presetSettings?.weights?.model||shot.model||dwdNativeModel;
 export const dwdAdapterFor=shot=>shot.presetSettings?.weights?.adapter||shot.engineConfig?.components?.['dwd-adapter']||dwdAdapter;
 
-export function dwdGraph(graph){
+export function dwdGraph(graph,model=dwdNativeModel){
   const node=(class_type,inputs)=>({class_type,inputs});
-  graph['1'].inputs.unet_name=dwdModel;
+  graph['1'].inputs.unet_name=model;
   graph['2'].inputs.adapter_name=dwdAdapter;
   graph['6'].inputs.first_frame=['21',0];
   graph['8'].inputs={model:['20',0],steps:dwdSteps,min_raw_t:0,max_raw_t:1,final_step_size_scale:0.5};

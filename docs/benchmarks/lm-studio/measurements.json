@@ -1,0 +1,214 @@
+{
+  "tested": "2026-12-31",
+  "device": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti 16 GB",
+    "driver": "616.92",
+    "cpu": "AMD Ryzen 9 3900X",
+    "ramGiB": 64,
+    "os": "Windows 11 Pro build 26300",
+    "peakScope": "Whole GPU during rendering, sampled every 250 ms"
+  },
+  "common": {
+    "engine": "Tela v0.6.3 cu134 serve",
+    "promptModel": "qwen3-vl-8b-nsfw-caption-v4.5",
+    "visionInputLongEdge": 512,
+    "imageRoles": [
+      "start",
+      "end"
+    ],
+    "checkpoint": "Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_pruned_int8_convrot.safetensors",
+    "lora": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors",
+    "loraApplication": "fold",
+    "strength": 1,
+    "components": {
+      "text-encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "video-vae": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "video-vae-decode": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "audio-vae": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "sampler": "euler",
+    "steps": 4,
+    "scheduler": "engine",
+    "cfg": 1,
+    "videoShift": 12,
+    "audioShift": 3,
+    "seed": 42,
+    "sparkRequested": true,
+    "performance": {
+      "spectral": "on",
+      "spectralSchedule": "custom",
+      "spectralStages": "0.5@0,1@2",
+      "sparkMinRows": 0,
+      "sparkWarmup": 0,
+      "sparkTopk": 0.15
+    },
+    "vramBudget": "12gb",
+    "output": [
+      660,
+      888
+    ],
+    "fps": 24,
+    "frames": 124,
+    "crf": 16,
+    "generatedAudio": true,
+    "clarifySpeech": true
+  },
+  "example": {
+    "video": "autumn-bridge.mp4",
+    "sha256": "b830278a82635bb58ea7dd1c01913490938923a2a040ac05e9ab75f2a4d5ea76",
+    "notes": "input.txt",
+    "finalPrompt": "prompt.txt",
+    "additionalInput": "One WAV voice reference sent to Tela only",
+    "audioCondition": "audio_refs count=1 mode=generate ref_t=206",
+    "coldStart": true,
+    "promptCache": "miss",
+    "spectral": {
+      "requested": "on:0.5@0,1@2",
+      "actual": "active",
+      "stages": [
+        {
+          "width": 352,
+          "height": 480
+        },
+        {
+          "width": 672,
+          "height": 896
+        }
+      ],
+      "changes": [
+        1
+      ],
+      "refScales": [
+        1
+      ],
+      "cacheDisabled": false
+    },
+    "lmStudio_ms": {
+      "loadMs": 8762,
+      "chatMs": 2796,
+      "unloadMs": 738,
+      "totalMs": 12296
+    },
+    "llmUnloadedBeforeSubmit": true,
+    "unloadedPollCountDuringRender": 226,
+    "seconds": {
+      "prompt": 12.296,
+      "render": 73.672,
+      "fromClick": 86.709
+    },
+    "gpuPeak_MiB": 13854,
+    "gpuPeak_GiB": 13.529296875,
+    "dialogueOccurrences": {
+      "raw": 1,
+      "H3": 1,
+      "job": 1,
+      "tag": 1
+    },
+    "listening": {
+      "method": "Listened to the full decoded MP4 audio. Approximate start and end checked against 100 ms RMS at 16 kHz.",
+      "spokenLine": "Make a wish before the last leaf falls.",
+      "spokenCount": 1,
+      "approximateSeconds": [
+        2.4,
+        4.7
+      ],
+      "remarks": "No repeated words or additional dialogue. Faint water ambience."
+    },
+    "replayOfSeparateDuplicateDraft": {
+      "before": 2,
+      "after": 1,
+      "method": "Reformatted the previous reply without rendering another clip."
+    }
+  },
+  "handoffComparison": {
+    "protocol": "Already loaded Tela, two key images, no reference audio. Drafted on each trial, then used the same fixed prompt for all six renders. Confirmed a warm prompt cache. Elapsed time includes UI actions between draft and render. Video and audio are SHA-256 hashes of decoded RGB24 and PCM s16le streams, respectively.",
+    "fixedRenderPrompt": "How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.17-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] On a bridge during autumn festival, the fox-eared woman with long orange hair smiles, initially looking down at a maple leaf in her hand. She then lifts her gaze to meet the viewer's eyes, holding the leaf steadily. She (S1) speaks once, <d>[English] Make a wish before the last leaf falls.</d> with a gentle expression. The camera remains fixed, capturing the scene against a backdrop of glowing lanterns, a river reflecting lights, and autumn foliage. Ambient sound consists of faint water sounds from the river.\n\nnon_diegetic_music: N/A",
+    "sharedSHA256": {
+      "promptSha256": "cdc2bea9f093125a63371a5a783b4fc1e6d4310c1ed9be808f48b2b084cfb562",
+      "video": "0e0b69111851610578f5219de0e7da4afe9143c1a247c783e2af8f3142a13046",
+      "audio": "9148c00b3291bdfb492871a6ed75e5684adc867424bb1e96e296d64ad584293a"
+    },
+    "runs": [
+      {
+        "run": "park-1",
+        "handoff": "parked",
+        "assistantAndSwitch_s": 20.052,
+        "render_s": 44.593,
+        "draftClickToSaved_s": 65.235,
+        "gpuPeak_MiB": 13672,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      },
+      {
+        "run": "full-1",
+        "handoff": "unloaded",
+        "assistantAndSwitch_s": 10.392,
+        "render_s": 72.883,
+        "draftClickToSaved_s": 83.852,
+        "gpuPeak_MiB": 13801,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      },
+      {
+        "run": "full-2",
+        "handoff": "unloaded",
+        "assistantAndSwitch_s": 17.755,
+        "render_s": 67.912,
+        "draftClickToSaved_s": 86.236,
+        "gpuPeak_MiB": 13803,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      },
+      {
+        "run": "park-2",
+        "handoff": "parked",
+        "assistantAndSwitch_s": 17.511,
+        "render_s": 44.213,
+        "draftClickToSaved_s": 62.341,
+        "gpuPeak_MiB": 13587,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      },
+      {
+        "run": "park-3",
+        "handoff": "parked",
+        "assistantAndSwitch_s": 10.905,
+        "render_s": 43.766,
+        "draftClickToSaved_s": 55.276,
+        "gpuPeak_MiB": 13587,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      },
+      {
+        "run": "full-3",
+        "handoff": "unloaded",
+        "assistantAndSwitch_s": 10.078,
+        "render_s": 72.086,
+        "draftClickToSaved_s": 82.718,
+        "gpuPeak_MiB": 13711,
+        "promptCache": "hit",
+        "llmUnloadedBeforeSubmit": true
+      }
+    ],
+    "means": {
+      "unloaded": {
+        "assistantAndSwitch_s": 12.741667,
+        "render_s": 70.960333,
+        "draftClickToSaved_s": 84.268667,
+        "gpuPeak_MiB": 13771.666667,
+        "gpuPeak_GiB": 13.44889
+      },
+      "parked": {
+        "assistantAndSwitch_s": 16.156,
+        "render_s": 44.190667,
+        "draftClickToSaved_s": 60.950667,
+        "gpuPeak_MiB": 13615.333333,
+        "gpuPeak_GiB": 13.29622
+      }
+    },
+    "reductionPercent": {
+      "render_s": 37.7,
+      "draftClickToSaved_s": 27.7
+    }
+  }
+}

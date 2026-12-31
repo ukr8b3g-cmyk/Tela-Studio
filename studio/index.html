@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tela Studio</title><link rel="stylesheet" href="/ez.css"><link rel="stylesheet" href="/studio.css"><script type="module" src="/ui.js"></script></head>
 <body class="h3ez-studio"><main>
-<header class="ez-top"><div class="brand"><b aria-hidden="true">▥</b><h1>Tela Studio</h1><small title="v0.1.0-beta.13">実験版</small></div><span id="summary"></span><div class="spacer"></div><button id="historyOpen">履歴</button><button id="settingsOpen">設定</button><button id="engineMenuButton" type="button" popovertarget="engineMenu" aria-label="CUDAの切替" title="次の生成で使うCUDAビルドを切り替えます。"><span id="engineVersionLabel">Tela</span> ▾</button><details id="fileMenu"><summary>ファイル</summary><div><button id="newProject">新規プロジェクト</button><button id="open">開く…</button><button id="saveAs">名前を付けて保存…</button></div></details><button id="save">保存</button><input hidden id="projectFile" type="file" accept=".json"><div class="generationActions"><button id="all">全ショットを生成</button><button class="primary" id="render">▶ 選択ショットを生成</button></div></header>
-<section id="progressStrip" aria-label="生成の進捗"><strong id="phaseName">待機中</strong><progress id="phaseBar" max="5" value="0" aria-label="生成の進捗"></progress><span id="elapsed">経過 —</span><span id="queued"></span>
+<header class="ez-top"><div class="brand"><b aria-hidden="true">▥</b><h1>Tela Studio</h1><small title="v0.1.0-beta.14">実験版</small></div><span id="summary"></span><div class="spacer"></div><button id="historyOpen">履歴</button><button id="settingsOpen">設定</button><button id="engineMenuButton" type="button" popovertarget="engineMenu" aria-label="CUDAの切替" title="次の生成で使うCUDAビルドを切り替えます。"><span id="engineVersionLabel">Tela</span> ▾</button><details id="fileMenu"><summary>ファイル</summary><div><button id="newProject">新規プロジェクト</button><button id="open">開く…</button><button id="saveAs">名前を付けて保存…</button></div></details><button id="save">保存</button><input hidden id="projectFile" type="file" accept=".json"><div class="generationActions"><button id="all">全ショットを生成</button><button class="primary" id="render">▶ 選択ショットを生成</button></div></header>
+<section id="progressStrip" aria-label="生成の進捗"><strong id="phaseName">待機中</strong><progress id="phaseBar" max="5" value="0" aria-label="生成の進捗"></progress><span id="elapsed">経過 —</span><button id="queued" type="button" aria-haspopup="dialog" aria-controls="historyDialog" title="実行中と待機中のショットを処理順に表示します。"><strong id="queueTotal" role="status">キュー 0</strong><span id="queueBreakdown"></span></button>
+<button id="cancelCurrent" type="button" disabled title="実行中の1件だけを中止します。待機中のショットは順番に生成します。">■ 中止</button>
 <div id="residentStrip"><button id="residentSummary" popovertarget="residentInfo" aria-label="常駐モデルとVRAMの詳細"><span id="stripState">確認中</span><span id="stripModel" hidden></span><span id="stripLora" hidden></span><span aria-hidden="true">▾</span></button><span id="stripMemory" title="GPU全体のVRAM使用量">VRAM —</span><span id="stripTimer" hidden></span><button id="stripFree" aria-label="VRAMを解放" disabled>解放</button></div>
 </section>
 <aside id="engineMenu" popover="auto" aria-label="CUDAの切替"><div id="engineOptions"></div></aside>
 <aside id="generationError" class="ez-run-notice" popover="manual"><span id="generationErrorText" role="alert"></span><button id="generationModelFolder" type="button" hidden>モデルフォルダーを選択</button><button id="closeGenerationError" type="button">閉じる</button></aside>
-<aside id="residentInfo" popover="auto" aria-label="常駐モデルとVRAMの詳細"><strong id="infoState">常駐状態</strong><dl><dt>モデル</dt><dd id="infoModel">—</dd><dt>LoRA</dt><dd id="infoLoras">—</dd><dt>GPU全体のVRAM</dt><dd id="infoMemory">—</dd></dl><label>生成方式<select id="quickBackend"><option value="cli">ショットごとに起動</option><option value="serve">モデルを常駐（tela serve）</option></select></label></aside>
+<aside id="residentInfo" popover="auto" aria-label="常駐モデルとVRAMの詳細"><strong id="infoState">常駐状態</strong><dl><dt>モデル</dt><dd id="infoModel">—</dd><dt>LoRA</dt><dd id="infoLoras">—</dd><dt>GPU全体のVRAM</dt><dd id="infoMemory">—</dd></dl><label>生成方式<select id="quickBackend"><option value="cli">ショットごとに起動</option><option value="serve">モデルを常駐（tela serve）</option></select></label><button type="button" id="stripUnload" hidden disabled>VRAM＋RAM解放</button></aside>
 <div class="workspace">
 <aside class="ez-library"><div class="section"><h2>素材棚</h2><span id="assetCount"></span></div><button class="ez-drop" id="addMedia"><strong>＋ 素材追加</strong><small>画像・動画・音声をドロップ</small></button><input hidden id="files" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.wav,.mp3,.m4a,.flac,.ogg"><div id="assets" class="ez-assets"></div><button id="manageAssets">素材管理</button></aside>
-<div id="libraryBoundary" class="panelBoundary" role="separator" aria-orientation="vertical" tabindex="0"></div><section class="ez-preview"><div class="section"><h2>プレビュー</h2><span id="viewLabel">素材</span></div><div id="viewer" class="ez-monitor"><span class="empty">素材または生成結果を選択</span></div><div id="slots"></div></section><dialog id="historyDialog"><div class="section"><h2>生成履歴</h2><button class="close">閉じる</button></div><div class="section"><select id="scope" aria-label="履歴の範囲"><option value="shot">このショット</option><option value="all">すべて</option><option value="missing">出力ファイルなし</option></select><span id="jobCount"></span></div><div id="jobs" class="joblist"></div><details id="logs"><summary>生成ログ</summary><pre id="logText">履歴未選択</pre></details></dialog>
-<div id="editorBoundary" class="panelBoundary" role="separator" aria-orientation="vertical" tabindex="0"></div><section class="ez-inspector"><div class="section"><h2>ショット編集</h2><span id="position"></span></div><div class="shotSetup">
-<label class="nameField">ショット名<input id="name" maxlength="120"></label>
+<div id="libraryBoundary" class="panelBoundary" role="separator" aria-orientation="vertical" tabindex="0"></div><section class="ez-preview"><div class="section"><h2>プレビュー</h2><span id="viewLabel">素材</span><button id="unassignTake" type="button" hidden title="このショットの動画を外します。出力ファイルは残ります。">使用を解除</button></div><div id="viewer" class="ez-monitor"><span class="empty">素材または生成結果を選択</span></div><div id="slots"></div></section><dialog id="historyDialog"><div class="section"><h2 id="historyTitle">生成履歴</h2><button class="close">閉じる</button></div><div class="section"><select id="scope" aria-label="履歴の範囲"><option value="shot">このショット</option><option value="queue">生成キュー</option><option value="all">すべて</option><option value="missing">出力ファイルなし</option></select><span id="jobCount"></span></div><div id="jobs" class="joblist"></div><details id="logs"><summary>生成ログ</summary><pre id="logText">履歴未選択</pre></details></dialog>
+<div id="editorBoundary" class="panelBoundary" role="separator" aria-orientation="vertical" tabindex="0"></div><section class="ez-inspector"><div class="section"><h2>ショット編集</h2><span id="position"></span><button id="modelBrief" type="button" aria-controls="modelPanel" title="使用モデルとLoRAを表示します。"></button></div><div class="shotSetup">
+<label class="nameField">ショット名<input id="name"></label>
 <div id="durationLabel">
 <div class="durationCaption"><label for="durationSeconds">目標秒数</label><small id="durationActual"></small></div>
 <div class="durationField"><input id="durationSeconds" type="number" inputmode="decimal" step="any" aria-describedby="durationActual"><button id="durationMenu" type="button" popovertarget="durationChoices" aria-label="目標秒数の候補">▾</button></div>
@@ -22,73 +23,69 @@
 </div>
 <section id="sizePanel" aria-label="出力解像度">
 <label>縦横比<select id="ratioPreset"><option value="current">現在の比率</option><option value="asset">素材の比率</option><option>1:1</option><option>2:3</option><option>3:2</option><option>3:4</option><option>4:3</option><option>9:16</option><option>16:9</option><option>21:9</option></select></label>
-<label>画素数（MP）<span class="durationField"><input id="megapixels" type="number" inputmode="decimal" step="any" min="0.01"><button id="mpMenu" type="button" popovertarget="mpChoices" aria-label="画素数の候補">▾</button></span></label>
+<label>画素数（MP）<span class="durationField"><input id="megapixels" type="number" inputmode="decimal" step="any" min="0"><button id="mpMenu" type="button" popovertarget="mpChoices" aria-label="画素数の候補">▾</button></span></label>
 <div class="sizeControl"><span id="sizeLabel">出力解像度</span><button id="sizeDetailsButton" type="button" aria-expanded="false" aria-controls="pixelSettings" aria-labelledby="sizeLabel sizeBrief" title="幅と高さを指定"><output id="sizeBrief"></output><span aria-hidden="true">▸</span></button></div>
 <div id="mpChoices" class="numberChoices" popover="auto"><button type="button" data-mp="0.15">0.15 MP</button><button type="button" data-mp="0.3">0.3 MP</button><button type="button" data-mp="0.5">0.5 MP</button><button type="button" data-mp="0.6">0.6 MP</button><button type="button" data-mp="0.75">0.75 MP</button><button type="button" data-mp="0.92">0.92 MP</button><button type="button" data-mp="1">1 MP</button><button type="button" data-mp="2">2 MP</button></div>
 <div id="steppeField" class="two" hidden>
-<label>アップスケール<select id="upscale" title="倍率に合わせて小さく生成し、Steppeで拡大して出力解像度に仕上げます。縦横比・尺・音声を維持します。"><option value="off">オフ</option><option value="steppe">Steppe</option></select></label>
+<label id="upscaleField">アップスケール<select id="upscale" title="倍率に合わせて小さく生成し、Steppeで拡大して出力解像度に仕上げます。縦横比・尺・音声を維持します。"><option value="off">オフ</option><option value="steppe">Steppe</option></select></label>
 <label id="steppeOptions" hidden>倍率<span class="durationField"><input id="steppeScale" type="number" step="any" inputmode="decimal"><button id="steppeMenu" type="button" popovertarget="steppeChoices" aria-label="倍率の候補">▾</button></span></label>
+<label id="videoQuality"><span id="crfLabel">動画品質（CRF）</span><input type="number" min="0" max="51" id="crf"></label>
 </div>
 <div id="steppeChoices" class="numberChoices" popover="auto"><button type="button" data-scale="1.5">1.5×</button><button type="button" data-scale="2">2×</button></div>
 <div id="steppeSummary" hidden><output id="steppeDims" aria-live="polite"></output> <button type="button" id="steppeSetup">セットアップ…</button></div>
 <div id="pixelSettings" hidden>
-<div id="dimensions" class="settingGrid"><label>幅（px）<input id="width" type="number" min="1" max="16384" step="1"></label><label>高さ（px）<input id="height" type="number" min="1" max="16384" step="1"></label><label id="videoQuality"><span id="crfLabel">動画品質（CRF）</span><input type="number" min="0" max="51" id="crf"></label></div>
+<div id="dimensions" class="settingGrid"><label>幅（px）<input id="width" type="number" min="1" max="16384" step="1"></label><label>高さ（px）<input id="height" type="number" min="1" max="16384" step="1"></label></div>
 <div class="aspectRow"><select id="aspectSource" aria-label="縦横比を使う素材" hidden></select><button id="applyAspect">素材に合わせる</button><small id="aspectInfo" hidden></small><small id="x2Size" hidden></small></div>
 </div>
 </section>
-<div class="promptSettings">
-<div class="promptHeading"><label for="prompt">プロンプト</label><button type="button" id="negativePromptButton" aria-controls="negativePrompt" aria-expanded="false">ネガティブプロンプト <span aria-hidden="true">▸</span></button></div>
+<div class="promptSettings" id="promptSettings">
+<div class="promptHeading"><label for="prompt">プロンプト</label><button type="button" id="negativePromptButton" aria-controls="negativePrompt" aria-expanded="false">ネガティブプロンプト <span aria-hidden="true">▸</span></button><button type="button" id="promptExpand" aria-haspopup="dialog" title="プロンプトを広い画面で編集します。変更は同じショットに反映されます。">拡大編集</button></div>
 <textarea id="prompt" class="ez-prompt" rows="5" placeholder="被写体、動き、カメラ、音を記述"></textarea>
+<div class="promptTools">
+<div id="lmVersion" role="group" aria-label="原文とAI文の切り替え" hidden>
+<button type="button" id="lmSource" aria-pressed="false" title="選択中のショットの元の文章を表示します。">原文</button><button type="button" id="lmAI" aria-pressed="false" title="このショットに保存したAI文を表示します。">AI文</button>
+</div>
+<button type="button" id="lmOpen" aria-haspopup="dialog" title="LM Studioで画像や文章からプロンプトの候補を作成します。">AI文作成</button>
+<button type="button" id="lmInstructions" title="使用中のテンプレートを編集します。変更は次の候補作成から有効です。">AI指示</button>
+<small id="lmChanged" title="AI文の作成時から素材、尺、または出力サイズが変わっています。" hidden>入力変更</small><small id="lmInfo"></small>
+</div>
 <div id="negativePrompt" hidden><textarea id="negative" rows="2" aria-label="ネガティブプロンプト"></textarea></div>
 </div>
-<details id="generationPanel">
-<summary>生成設定 <small id="generationBrief"></small></summary>
+<div id="generationPresetRow" class="generationPresetRow">
+<div class="presetHeading"><label for="generationPreset">生成プリセット</label><small id="presetStatus" role="status" hidden></small><small id="generationBrief"></small></div>
+<select id="generationPreset" aria-describedby="presetStatus"></select>
+<div class="presetButtons">
+<button id="applyGenerationPreset" type="button">適用</button>
+<button id="saveGenerationPreset" type="button" title="現在の生成設定を名前を付けて保存します。素材、プロンプト、解像度、秒数は含みません。">保存…</button>
+<button id="deleteGenerationPreset" type="button" hidden title="選んだユーザープリセットを削除します。ショットの設定は変わりません。">削除</button>
+</div>
+</div>
+<div id="shotTabs" class="studioTabs" role="tablist" aria-label="ショット設定">
+<button type="button" id="generationTab" role="tab" aria-selected="true" aria-controls="generationPanel" title="ステップ数、CFG、シード、サンプラー、スケジューラー、映像・音声Shiftを設定します。">生成設定</button>
+<button type="button" id="modelTab" role="tab" aria-selected="false" aria-controls="modelPanel" tabindex="-1" title="使用モデル、LoRA、テキストエンコーダー、VAEとモデルフォルダーを選びます。">モデル・LoRA</button>
+<button type="button" id="speedTab" role="tab" aria-selected="false" aria-controls="speedSettings" tabindex="-1" title="Attention、VRAM予算、Spark、Spectral Tracing、GPUとキャッシュを設定します。">高速化</button>
+<button type="button" id="audioTab" role="tab" aria-selected="false" aria-controls="audioPanel" tabindex="-1" title="音声と参照素材を設定します。参照素材を追加すると、参照トークンやマスクも選べます。">音声・参照</button>
+<button type="button" id="windowTab" role="tab" aria-selected="false" aria-controls="windowSettings" tabindex="-1" title="区間の長さ、重なり、継ぎ方、区間ごとのプロンプトを設定します。">長尺</button>
+</div>
+<section role="tabpanel" id="generationPanel" aria-labelledby="generationTab" class="shotPanel samplingPanel">
 <div class="settings">
-<div id="generationPresetRow" class="generationPresetRow"><label>生成プリセット<select id="generationPreset"></select></label><button id="applyGenerationPreset" type="button">適用</button></div>
 <div class="settingGrid">
 <label>ステップ数<input id="steps" type="number" min="1" step="1"></label>
-<label>CFG<input type="number" id="cfgScale" step="0.1"></label>
+<label>CFG<input type="number" id="cfgScale" step="any"></label>
 <label>シード<input id="seed" inputmode="numeric" spellcheck="false" autocomplete="off"></label>
 </div>
-<div class="two">
+<div class="two" id="samplerRow">
 <label>サンプラー<select id="sampler"></select></label>
 <label>スケジューラー<select id="samplingSchedule"></select></label>
 </div>
 <label id="sigmaField" hidden>カスタムsigma列<textarea id="customSigmas" rows="2" placeholder="1, 0.7, 0.3, 0" title="ノイズ量を降順で指定します。ステップ数は値の個数より1少なくなります。"></textarea></label>
-<details id="presetParameters" hidden><summary>Shift <small id="shiftBrief"></small></summary><div class="two" id="presetParametersBody"></div></details>
-<div class="settingGrid">
-<label id="nativeAttentionField">Attention精度<select id="nativeAttention"><option value="auto">自動（標準）</option><option value="int8">Dense INT8</option><option value="fp4">FP4（Blackwell）</option></select></label>
-<div class="vramBudgetField"><label for="budget">VRAM予算</label><div class="durationField"><input id="budget" spellcheck="false" autocomplete="off"><button id="budgetMenu" type="button" popovertarget="budgetChoices" aria-label="VRAM予算の候補">▾</button></div><div id="budgetChoices" class="numberChoices" popover="auto"></div></div>
-<label class="check" id="telaSparkField"><input id="spark" type="checkbox" title="生成サイズが小さい場合はDenseで生成します">Spark</label>
+<div class="two" id="presetParameters" hidden>
+<label>映像Shift<input id="preset-videoShift" type="number" step="any" title="映像のノイズ除去の進み方を調整します。空欄にすると既定値に戻ります。"></label>
+<label>音声Shift<input id="preset-audioShift" type="number" step="any" title="音声のノイズ除去の進み方を調整します。空欄にすると既定値に戻ります。"></label>
 </div>
-<div class="audioSettings">
-<label id="audioLabel">音声<select id="audio"></select></label>
-<label id="soundField">音声の素材<select id="sound"></select></label>
-<label class="check" id="speechClarityField" hidden><input id="speechClarity" type="checkbox">声を明瞭にする</label>
 </div>
-<div id="refControls"><div class="two"><label>参照トークン<select id="refTokens"><option value="full">すべて</option><option value="codec">CodecOPSD</option><option value="pcrg">PCRG</option></select></label><label>参照マスク<select id="mask"></select></label></div><div id="codecControls" class="two" hidden><label>参照LoRA<select id="codecLora" data-weight-kind="lora"></select></label><div><output id="codecStatus" aria-live="polite"></output> <button type="button" id="codecSetup">セットアップ…</button></div></div><div id="refSizes"></div></div>
-<details id="windowSettings"><summary>長尺設定</summary>
-<div class="settingGrid">
-<label>区間（フレーム）<input id="windowFrames" type="number" min="5" step="1" placeholder="141"></label>
-<label>重複（フレーム）<input id="windowOverlap" type="number" min="0" step="1" placeholder="22"></label>
-<label>継ぎ方<select id="windowBlend"><option value="">Studio標準</option><option value="auto">Tela自動</option><option value="warmup">Warmup</option><option value="pin">Pin</option><option value="average">Average</option></select></label>
-</div><label>区間プロンプト<textarea id="windowPrompt" rows="2" title="1行につき1区間のプロンプトです。空欄ではショットのプロンプトを使います。"></textarea></label></details>
-<details id="refmodSettings"><summary>RefMod</summary><div id="refmodRows"></div><button type="button" id="addRefMod">＋ RefMod</button></details>
-<details id="speedSettings"><summary>高速化・メモリ</summary>
-<div class="settingGrid">
-<label>QKV分割<select id="qkvChunk" title="AttentionのQKV計算を分割します。自動ではTelaが判定し、オンでは2048単位で分割します。"><option value="">自動</option><option value="off">オフ</option><option value="2048">オン（2048）</option></select></label>
-<label>DnA参照キャッシュ<input id="refCache" list="refCacheChoices" placeholder="off" title="参照素材のKVを再利用します。off、auto、dna、または dna:0,3 を指定できます。"></label>
-<datalist id="refCacheChoices"><option value="off"><option value="auto"><option value="dna"></datalist>
-<label>Step Cache<select id="stepCache" title="デノイズの計算結果を再利用します。有効にすると出力が変わることがあります。"><option value="">off</option><option value="reuse">reuse</option><option value="tea">tea</option><option value="taylor">taylor</option></select></label>
-<label>Step Cacheしきい値<input id="stepCacheThreshold" type="number" min="0" step="any" placeholder="0.3"></label>
-<label>CUDA Graph<select id="cudaGraph" title="同じ形状のCUDA処理をまとめて起動します。autoではTelaが適用条件を判定します。"><option value="">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
-<label>GPU負荷上限（%）<input id="gpuLimit" type="number" min="10" max="100" step="1" placeholder="100" title="GPUの稼働率を10〜100%で指定します。空欄ではTelaの設定を使います。"></label>
-<label>RAM予算<input id="ramBudget" placeholder="auto" title="システムメモリの予算です。auto、32gb、8192mbなどを指定できます。"></label>
-</div></details>
-</div>
-</details>
-<details class="modelBox" id="modelPanel">
-<summary>モデル・LoRA <small id="modelBrief"></small></summary>
+</section>
+<section role="tabpanel" id="modelPanel" aria-labelledby="modelTab" class="shotPanel modelBox" hidden>
 <div class="settings" id="telaModelFields">
 <div class="modelPresetRow"><label>モデル設定<select id="modelPresetChoice"></select></label><button id="saveModelPreset" type="button" title="現在のモデル、LoRA、エンコーダーとVAEを名前を付けて保存します。">保存…</button><button id="deleteModelPreset" type="button" title="選択したモデル設定を削除します。">削除</button></div>
 <label>使用モデル<span class="weightFile"><select id="model"></select><button id="browseModel" type="button">参照…</button></span></label>
@@ -97,14 +94,163 @@
 </div>
 <div id="components" class="weightComponents"></div>
 <details id="modelPaths"><summary>モデルフォルダー</summary>
-<label>モデルフォルダー<span class="pathRow"><input readonly id="libRoot"><button id="changeRoot" type="button">変更…</button><button id="rescan" type="button">再読み込み</button></span></label>
+<label>モデルフォルダー<span class="pathRow"><input id="libRoot" autocomplete="off" spellcheck="false" title="モデルフォルダーの絶対パスを入力し、Enterで反映します。Escで入力を取り消します。"><button id="changeRoot" type="button">変更…</button><button id="rescan" type="button">再読み込み</button></span></label>
 </details>
 <div id="recordedWeights" hidden></div>
-</details>
+</section>
+<section role="tabpanel" id="speedSettings" aria-labelledby="speedTab" class="shotPanel performancePanel" hidden>
+<div class="two">
+<label id="nativeAttentionField">Attention精度<select id="nativeAttention"><option value="auto">自動（標準）</option><option value="int8">Dense INT8</option><option value="fp4">FP4（Blackwell）</option></select></label>
+<div class="vramBudgetField"><label for="budget">VRAM予算</label><div class="durationField"><input id="budget" spellcheck="false" autocomplete="off"><button id="budgetMenu" type="button" popovertarget="budgetChoices" aria-label="VRAM予算の候補">▾</button></div><div id="budgetChoices" class="numberChoices" popover="auto"></div></div>
+</div>
+<div class="two" id="accelerationRow">
+<label class="check" id="telaSparkField" title="一部のトークンに絞って計算します。小さいサイズではTelaがDenseに切り替えます。オフでDenseに固定します。"><input id="spark" type="checkbox">Spark Attention</label>
+<small id="accelerationRestart" hidden title="Studioを起動したウィンドウを閉じ、起動ファイルから開き直すと、新しいSpark設定とSpectral Tracingが使えます。">高速化設定 · 要再起動</small>
+<label title="低い解像度から段階的に生成します。高速では対象の参照画像が全トークンの10%以上を占める場合に、その画像も縮小します。開始画像だけなら標準と差が出ないことがあります。">Spectral Tracing<select id="spectral"><option value="off">オフ</option><option value="on">標準</option><option value="speed">高速</option></select></label>
+</div>
+
+<div id="sparkTuning" class="two">
+<h3>Spark Attention</h3>
+<label title="最初にDenseで計算するステップの割合です。0〜1で指定します。">Warmup<input id="sparkWarmup" type="number" min="0" max="1" step="any"></label>
+<label title="Sparkで残すブロックの割合です。小さくするほど計算量が減り、描写が変わることがあります。">Top-K<input id="sparkTopk" type="number" min="0" max="1" step="any"></label>
+<label title="このトークン数に満たない場合はDenseを使います。0でこのしきい値を解除します。">最小トークン数<input id="sparkMinRows" type="number" min="0" step="1"></label>
+<label class="check" id="sparkReuseField" title="Sparkでブロックの並べ替えを再利用します。少ないステップで区間をつなぐときはオフも試せます。"><input id="sparkReblockReuse" type="checkbox">ブロック再利用</label>
+</div>
+<div id="spectralTuning" class="two" hidden>
+<h3>Spectral Tracing</h3>
+<label title="自動ではTelaが解像度を決めます。カスタムではステップごとに倍率や潜在解像度を指定できます。">解像度スケジュール<select id="spectralSchedule"><option value="auto">自動</option><option value="custom">カスタム</option></select></label>
+<label id="spectralStagesField" title="倍率@ステップをカンマで区切ります。最初は0番です。潜在解像度は高さ×幅の順で、例は36x28@0,56x42@2です。">倍率@ステップ<input id="spectralStages" type="text" placeholder="0.65@0,1@2" spellcheck="false" autocomplete="off"></label>
+<label id="spectralDeltaField" title="解像度を決めるときに許容する誤差です。0より大きく0.25以下で指定します。">Delta<input id="spectralDelta" type="number" min="0" max="0.25" step="any"></label>
+<label id="spectralScaleField" title="生成中の解像度の下限を最終解像度に対する倍率で指定します。0でTelaの自動判定になります。">最小倍率<input id="spectralMinScale" type="number" min="0" max="1" step="any"></label>
+</div>
+<div class="two">
+<h3>GPU・メモリ</h3>
+<label>QKV分割<select id="qkvChunk" title="QKVをまとめて計算する行数です。自動判定、オフ、2048行、手入力から選べます。"><option value="">Tela既定</option><option value="auto">自動</option><option value="off">オフ</option><option value="2048">オン（2048）</option><option value="custom">手入力</option></select></label>
+<label hidden>分割行数<input id="qkvRows" type="number" min="64" step="64" title="64の倍数を入力します。例は1024、4096、8192です。"></label>
+<label>CUDA Graph<select id="cudaGraph" title="同じ形状のCUDA処理をまとめて起動します。autoではTelaが適用条件を判定します。"><option value="">Tela既定</option><option value="auto">自動</option><option value="on">オン</option><option value="off">オフ</option></select></label>
+<label>GPU負荷上限（%）<input id="gpuLimit" list="gpuLimitChoices" placeholder="100" autocomplete="off" spellcheck="false" title="10〜100の数値、auto、offを指定できます。空欄ではTelaの設定を使います。"></label>
+<datalist id="gpuLimitChoices"><option value="auto"><option value="off"><option value="50"><option value="75"><option value="100"></datalist>
+<label>RAM予算<input id="ramBudget" placeholder="auto" title="システムメモリの予算です。auto、32gb、8192mbなどを指定できます。"></label>
+</div>
+<div id="cacheTuning" class="settingGrid">
+<h3>キャッシュ</h3>
+<label>参照KV（DnA）<input id="refCache" list="refCacheChoices" placeholder="off" title="参照素材のKVを再利用します。off、auto、dna、または dna:0,3 を指定できます。"></label>
+<datalist id="refCacheChoices"><option value="off"><option value="auto"><option value="dna"></datalist>
+<label>Step Cache<select id="stepCache" title="デノイズの計算結果を再利用します。有効にすると出力が変わることがあります。"><option value="">Tela既定</option><option value="off">オフ</option><option value="reuse">reuse</option><option value="tea">tea</option><option value="taylor">taylor</option><option value="reuse+tea">reuse+tea</option><option value="reuse+taylor">reuse+taylor</option><option value="liteca">LiteCA</option></select></label>
+<label>しきい値<input id="stepCacheThreshold" type="number" min="0" step="any" placeholder="Tela既定" title="Step Cacheで前の計算結果を再利用するかどうかの判定に使います。"></label>
+</div>
+</section>
+<section role="tabpanel" id="audioPanel" aria-labelledby="audioTab" class="shotPanel referencePanel" hidden>
+<div class="audioSettings">
+<label id="audioLabel" title="声の参考には参照素材の枠に音声を置き、生成音声を選びます。元の音声をそのまま使うには「素材の音声を使う」を選びます。">音声<select id="audio"></select></label>
+<label id="soundField">音声の素材<select id="sound"></select></label>
+<label id="soundSpanField" hidden>音声の固定範囲<select id="soundSpan" title="指定した時間だけ素材の音声を残し、その前後はTelaで新しく生成します。"><option value="all">全体</option><option value="part">指定区間</option></select></label>
+<div class="two" id="soundRange" hidden>
+<label>開始（秒）<input id="soundFrom" type="number" min="0" step="any" title="動画の先頭から秒数で指定します。小数点以下はミリ秒まで指定できます。"></label>
+<label>終了（秒）<input id="soundTo" type="number" min="0" step="any" title="素材の音声をそのまま使う区間です。指定した終了時刻は含みません。"></label>
+</div>
+<label class="check" id="speechClarityField" hidden><input id="speechClarity" type="checkbox">声を明瞭にする</label>
+</div>
+<label id="anchorField" hidden>キーフレーム解除（σ）<input id="anchorRelease" type="number" step="any" min="0" max="1" placeholder="0" title="0で最後まで維持します。ステップのσが指定値を下回ると、開始・終了画像と中間キーフレームの固定を外します。"></label>
+<div id="refControls"><div class="two"><label>参照トークン<select id="refTokens"><option value="full">すべて</option><option value="codec">CodecOPSD</option><option value="pcrg">PCRG</option></select></label><label>参照マスク<select id="mask"></select></label></div><div id="codecControls" class="two" hidden><label>参照LoRA<select id="codecLora" data-weight-kind="lora"></select></label><div><output id="codecStatus" aria-live="polite"></output> <button type="button" id="codecSetup">セットアップ…</button></div></div><div id="refSizes"></div></div>
+<details id="refmodSettings"><summary>RefMod</summary><div id="refmodRows"></div><button type="button" id="addRefMod">＋ RefMod</button></details>
+</section>
+<section role="tabpanel" id="windowSettings" aria-labelledby="windowTab" class="shotPanel windowPanel" hidden>
+<div class="settingGrid">
+<label>区間（フレーム）<input id="windowFrames" type="number" min="5" step="1" placeholder="141"></label>
+<label>重複（フレーム）<input id="windowOverlap" type="number" min="0" step="1" placeholder="22"></label>
+<label>継ぎ方<select id="windowBlend" title="手入力ではWarmupのステップ数や引き継ぐフレーム数を指定できます。"><option value="">Studio標準</option><option value="auto">Tela自動</option><option value="warmup">Warmup</option><option value="pin">Pin</option><option value="average">Average</option><option value="custom">手入力</option></select></label>
+<label hidden>継ぎ方の指定<input id="windowBlendValue" spellcheck="false" autocomplete="off" placeholder="warmup:4:5" title="warmup:4:5 は最初の4ステップを順番に処理し、5フレームを引き継ぎます。pin:5 も指定できます。"></label>
+<label>時間位置（RoPE）<select id="windowRope" title="区間ごとは各区間の先頭を、全体は動画の先頭を基準にします。"><option value="local">区間ごと</option><option value="global">動画全体</option></select></label>
+</div><label>区間プロンプト<textarea id="windowPrompt" rows="2" title="1行につき1区間のプロンプトです。空欄ではショットのプロンプトを使います。"></textarea></label>
+</section>
 </section></div>
 <div id="timelineBoundary" class="panelBoundary" role="separator" aria-orientation="horizontal" tabindex="0"></div><section class="ez-timeline"><div class="section"><h2>タイムライン</h2><span id="total"></span><div class="spacer"></div><button id="join" title="生成済みの動画ショットを順番に1本のMP4にします">動画を連結</button><button id="addShot">＋ ショット</button><button id="duplicate">複製</button><button id="remove">削除</button></div><div id="timeScroll"><div id="trackCanvas"><div id="ruler" aria-label="秒目盛り"></div><div id="timeline"></div><div id="audioLane" aria-label="ショットの外部音声"></div><button id="appendDrop" title="素材をドロップしてショットを追加" aria-label="ショットを追加">＋</button><div id="head" role="slider" aria-label="再生ヘッド" tabindex="0" aria-valuemin="0"></div></div></div><div class="trackTools"><button id="playLine" title="タイムラインを再生">▶</button><output id="timecode">0:00.00</output><button id="undo" title="元に戻す (Ctrl+Z)">↶</button><button id="redo" title="やり直す (Ctrl+Y)">↷</button><button id="zoomOut" aria-label="タイムラインを縮小">−</button><button id="fit" title="全ショットを表示">全体</button><label class="zoomRange">ズーム <input type="range" min="1" max="12" value="1" step="0.25" id="zoom"></label><button id="zoomIn" aria-label="タイムラインを拡大">＋</button><button id="left" aria-label="左へ移動">←</button><button id="right" aria-label="右へ移動">→</button></div></section>
 <footer><span id="notice" role="status" aria-live="polite"></span></footer>
-</main><dialog id="modelPresetDialog"><div class="section"><h2>モデル設定を保存</h2><button class="close" type="button">閉じる</button></div><form id="modelPresetForm"><label>設定名<input type="text" id="modelPresetName" required></label><div class="actions"><button class="primary" type="submit">保存</button></div></form></dialog><dialog id="folderDialog"><div class="section"><h2>モデルフォルダー</h2><button class="close">閉じる</button></div><label>フォルダーの絶対パス<input id="folderPath"></label><div class="actions"><button id="browseRoot">参照…</button><button id="applyRoot" class="primary">このフォルダーを使用</button></div></dialog><dialog id="pathDialog"><div class="section"><h2 id="weightDialogTitle">モデルファイルを開く</h2><button class="close">閉じる</button></div><label>ファイルの絶対パス<input id="manualPath"></label><div class="actions"><button id="browseFile">参照…</button><button id="usePath" class="primary">開く</button></div><small id="pathError"></small></dialog><dialog id="settingsDialog"><div class="section"><h2>Studio設定</h2><button class="close" aria-label="閉じる">閉じる</button></div><div class="settings"><label>表示言語<select id="language"><option value="auto">自動</option><option value="en">英語</option><option value="ja">日本語</option></select></label><label>生成方式<select id="backend"><option value="cli">ショットごとに起動（従来方式）</option><option value="serve">モデルを常駐（tela serve）</option></select></label><details id="residentPanel"><summary>常駐モデル・VRAM</summary><div class="settings"><strong id="residentState" role="status">確認中…</strong><div id="residentWeights" hidden><div>モデル</div><div class="residentFile" id="residentModel"></div><div>LoRA</div><div class="residentFile" id="residentLoras"></div></div><button id="freeResident" type="button" disabled>VRAMを解放</button><small id="residentNote"></small><label>自動解放までの待機時間（分）<input id="idleMinutes" type="number" min="0" step="1" value="0"></label></div></details><div class="vramBudgetField"><label for="prefBudget">新規ショットのVRAM予算</label><div class="durationField"><input id="prefBudget" spellcheck="false" autocomplete="off"><button id="prefBudgetMenu" type="button" popovertarget="prefBudgetChoices" aria-label="VRAM予算の候補">▾</button></div><div id="prefBudgetChoices" class="numberChoices" popover="auto"></div></div><details><summary>保存・進捗</summary><div class="settings"><label><input id="autoDraft" type="checkbox"> 下書きをブラウザーに自動保存</label><label>出力先フォルダー<input id="exportDir" placeholder="Studioのoutputsフォルダー"></label><label>保存方法<select id="outputMode"><option value="direct">出力先に直接保存</option><option value="subfolder">指定したサブフォルダーに保存</option></select></label><label id="outputSubfolderField" hidden>フォルダー名<input id="outputSubfolder" type="text"></label><div><button id="browseExport">フォルダーを選択…</button> <button id="showOutput">保存先を開く</button></div><label>実行表示<select id="progressMode"><option value="steps">実ステップと経過時間</option><option value="log">詳細ロードログと工程</option></select></label></div></details><button id="savePrefs" class="primary">設定を保存</button><details><summary>モデル・保存先・診断</summary><pre id="paths"></pre><button id="doctor">Telaを診断</button><pre id="diagnosis"></pre></details></div></dialog>
+</main>
+<dialog id="promptEditor" aria-labelledby="promptEditorTitle"><div class="section"><h2 id="promptEditorTitle">プロンプト編集</h2><small id="promptEditorName"></small><button class="close" type="button">閉じる</button></div></dialog>
+<dialog id="lmDialog" aria-labelledby="lmTitle">
+<div class="section"><h2 id="lmTitle">プロンプト補助 · LM Studio</h2><button class="close" type="button">閉じる</button></div>
+<div class="lmGrid">
+<div class="lmLine"><label>ローカルモデル<select id="lmModel" title="このPCのLM Studioで利用できるモデルです。選択だけでは読み込みません。"></select></label>
+<button type="button" id="lmScan" title="LM Studioのモデル一覧を更新します。">再読み込み</button></div>
+<div class="lmLine"><label>入力画像<select id="lmImage" title="ショットの画像をまとめて使うか、1枚だけ使うか、画像なしにするかを選びます。解析用に縮小し、元画像は変更しません。"></select></label><img id="lmPreview" alt="" hidden><span id="lmExtraImages" hidden></span></div>
+<label>入力プロンプト<textarea rows="3" id="lmInput" placeholder="動き、カメラ、セリフなど" title="現在のプロンプトのコピーです。ここで変更しても、適用するまでショットには反映されません。"></textarea></label>
+<details id="lmOptions"><summary><span>システムプロンプト・接続</span> <small id="lmCustom"></small></summary>
+<div class="lmGrid">
+<div class="lmLine"><label>H3テンプレート<select id="lmTemplate" title="ショットに合わせた初期選択です。別のテンプレートにも切り替えられます。"></select></label>
+<button type="button" id="lmReset" title="このテンプレートの指示だけを初期値に戻します。">初期値に戻す</button></div>
+<label>システムプロンプト<textarea rows="7" id="lmSystem" spellcheck="false" title="テンプレートごとにこのブラウザーへ自動保存します。{{seconds}} は生成秒数、{{aspect}} は縦横比、{{image}} は入力画像の役割、{{references}} は参照番号、{{audio}} は参照音声の扱いです。"></textarea></label>
+<label class="check"><input type="checkbox" id="lmContext" title="画像の役割、画面比率、明示されたセリフを入力に添えます。実際の内容は「送信する指示」で確認できます。">画像の役割・縦横比・セリフ</label>
+<label class="check" title="AI文作成中はTelaのVRAMを解放します。空き容量に余裕があれば、次の生成に備えてTelaをPCのメモリに最長2分間保持します。LLMは毎回解放します。"><input type="checkbox" id="lmPark">TelaのRAM保持（最長2分）</label>
+<details id="lmSentBox"><summary>送信する指示</summary><pre id="lmSent"></pre></details>
+<div class="lmLine"><label>補助用画像の長辺<select id="lmEdge" title="LM Studioに渡す画像だけを縮小します。元画像と生成解像度は変わりません。"><option value="512">512 px</option><option value="768">768 px</option><option value="1024">1024 px</option></select></label>
+<label>ポート（127.0.0.1）<input id="lmPort" inputmode="numeric" value="1234" title="LM Studioのローカルサーバーで設定したポート番号です。"></label>
+</div></div>
+</details>
+<div class="lmActions"><span id="lmProgress" role="status" aria-live="polite"></span>
+<button type="button" id="lmRelease" hidden title="今回使用したモデルの解放を再試行し、待機中の動画生成を再開します。">解放を再試行</button>
+<button type="button" id="lmCancel" hidden>中止</button>
+<button type="button" id="lmRun" class="primary" title="処理中の動画が終わってから候補を作成します。使用したLLMの解放を確認してから動画生成を再開します。">候補を作成</button></div>
+<small id="lmCheck" hidden role="status"></small>
+<div id="lmResult" hidden><label id="lmVariants">適用書式<select id="lmVariant" title="元の回答とH3向けに整えた候補を比較できます。両方とも適用前に編集できます。"><option value="h3">H3形式</option><option value="raw">LLM原文</option></select></label>
+<label>候補<textarea rows="7" id="lmDraft" title="内容を編集してから適用できます。"></textarea></label>
+<div class="lmActions"><small id="lmStats"></small><button type="button" id="lmApply" class="primary" title="このショットのプロンプトだけを置き換えます。元に戻すこともできます。">適用</button></div></div>
+</div></dialog>
+<dialog id="generationPresetDialog" aria-labelledby="generationPresetTitle">
+<div class="section"><h2 id="generationPresetTitle">生成プリセットを保存</h2><button class="close" type="button">閉じる</button></div>
+<datalist id="savedRecipeNames"></datalist><form id="generationPresetForm">
+<label>プリセット名<input type="text" id="generationPresetName" autocomplete="off" list="savedRecipeNames" title="同じ名前で上書き、別の名前で新規保存できます。" autofocus required></label>
+<small id="savedRecipeBrief"></small>
+<div class="savePresetOptions">
+<label class="check" title="モデル、LoRA、テキストエンコーダー、VAEも保存します。オフの場合は適用先のモデル構成を維持します。"><input id="includePresetWeights" type="checkbox">モデル・LoRA・VAE</label>
+<label class="check" title="現在のシードを保存します。-1 の場合は生成ごとに新しいシードが使われます。"><input id="includePresetSeed" type="checkbox">シード</label>
+</div>
+<div class="actions"><button id="storeGenerationPreset" class="primary" type="submit">保存</button></div>
+</form>
+</dialog>
+<dialog id="modelPresetDialog"><div class="section"><h2>モデル設定を保存</h2><button class="close" type="button">閉じる</button></div><datalist id="savedModelNames"></datalist><form id="modelPresetForm"><label>設定名<input type="text" id="modelPresetName" autocomplete="off" list="savedModelNames" required autofocus title="同じ名前で上書き、別の名前で新規保存できます。"></label><div class="actions"><button class="primary" type="submit">保存</button></div></form></dialog><dialog id="folderDialog"><div class="section"><h2>モデルフォルダー</h2><button class="close">閉じる</button></div><label>フォルダーの絶対パス<input id="folderPath"></label><div class="actions"><button id="browseRoot">参照…</button><button id="applyRoot" class="primary">このフォルダーを使用</button></div></dialog><dialog id="pathDialog"><div class="section"><h2 id="weightDialogTitle">モデルファイルを開く</h2><button class="close">閉じる</button></div><label>ファイルの絶対パス<input id="manualPath"></label><div class="actions"><button id="browseFile">参照…</button><button id="usePath" class="primary">開く</button></div><small id="pathError"></small></dialog><dialog id="settingsDialog" aria-labelledby="preferencesTitle">
+<div class="section"><h2 id="preferencesTitle">Studio設定</h2><button class="close" type="button" aria-label="閉じる">閉じる</button></div>
+<div id="settingsTabs" class="studioTabs" role="tablist" aria-label="Studio設定">
+<button type="button" id="generalTab" role="tab" aria-selected="true" aria-controls="generalPane" title="表示言語、進捗、下書き、出力先と保存方法を設定します。">一般・保存</button>
+<button type="button" id="memoryTab" role="tab" aria-selected="false" aria-controls="memoryPane" tabindex="-1" title="生成方式、新規ショットのVRAM予算、モデルの常駐と自動解放を設定します。">生成・VRAM</button>
+<button type="button" id="setupTab" role="tab" aria-selected="false" aria-controls="runtimePane" tabindex="-1" title="CUDAと動画ツールの導入、切り替え、修復を行います。">セットアップ</button>
+<button type="button" id="downloadTab" role="tab" aria-selected="false" aria-controls="downloadsPane" tabindex="-1" title="LoRAの保存先、容量、利用条件を確認して取得・管理します。">LoRA</button>
+<button type="button" id="diagnosticTab" role="tab" aria-selected="false" aria-controls="diagnosticPane" tabindex="-1" title="ファイルの参照先とTelaの診断結果を確認します。">診断</button>
+</div>
+<div class="preferencesBody">
+<section role="tabpanel" id="generalPane" aria-labelledby="generalTab" class="preferencesPane">
+<div class="two"><label>表示言語<select id="language"><option value="auto">自動</option><option value="en">英語</option><option value="ja">日本語</option></select></label><label>実行表示<select id="progressMode"><option value="steps">実ステップと経過時間</option><option value="log">詳細ロードログと工程</option></select></label></div>
+<label class="check"><input id="autoDraft" type="checkbox"> 下書きをブラウザーに自動保存</label>
+<div class="prefsFolder">
+<label>出力先フォルダー<input id="exportDir" placeholder="Studioのoutputsフォルダー"></label>
+<div class="folderButtons"><button id="browseExport">フォルダーを選択…</button><button id="showOutput">保存先を開く</button></div>
+</div>
+<div class="two"><label>保存方法<select id="outputMode"><option value="direct">出力先に直接保存</option><option value="subfolder">指定したサブフォルダーに保存</option></select></label><label id="outputSubfolderField" hidden>フォルダー名<input id="outputSubfolder" type="text"></label></div>
+</section>
+<section role="tabpanel" id="memoryPane" aria-labelledby="memoryTab" class="preferencesPane" hidden>
+<label>生成方式<select id="backend"><option value="cli">ショットごとに起動（従来方式）</option><option value="serve">モデルを常駐（tela serve）</option></select></label>
+<div class="two">
+<div class="vramBudgetField"><label for="prefBudget">新規ショットのVRAM予算</label><div class="durationField"><input id="prefBudget" spellcheck="false" autocomplete="off"><button id="prefBudgetMenu" type="button" popovertarget="prefBudgetChoices" aria-label="VRAM予算の候補">▾</button></div><div id="prefBudgetChoices" class="numberChoices" popover="auto"></div></div>
+<label>自動解放までの待機時間（分）<input id="idleMinutes" type="number" min="0" step="1" value="0"></label>
+</div>
+<section id="residentPanel">
+<h3>常駐モデル・VRAM</h3>
+<div class="residentActions"><strong id="residentState" role="status">確認中…</strong><button id="freeResident" type="button" disabled>VRAM解放</button><button type="button" id="unloadResident" hidden disabled>VRAM＋RAM解放</button></div>
+<div id="residentWeights" hidden><div>モデル</div><div class="residentFile" id="residentModel"></div><div>LoRA</div><div class="residentFile" id="residentLoras"></div></div>
+<small id="residentNote"></small>
+</section>
+</section>
+<section role="tabpanel" id="runtimePane" aria-labelledby="setupTab" class="preferencesPane" hidden><div id="runtimeContent"></div></section>
+<section role="tabpanel" id="downloadsPane" aria-labelledby="downloadTab" class="preferencesPane" hidden><div id="downloadContent"></div></section>
+<div id="setupFeedback" hidden></div>
+<section role="tabpanel" id="diagnosticPane" aria-labelledby="diagnosticTab" class="preferencesPane" hidden>
+<h3>モデル・保存先・診断</h3>
+<pre id="paths"></pre><button id="doctor">Telaを診断</button><pre id="diagnosis"></pre>
+</section>
+</div>
+<div class="actions"><button id="savePrefs" class="primary">設定を保存</button></div>
+</dialog>
 <dialog id="mediaDialog"><div class="section"><h2>素材管理</h2><button class="close">閉じる</button></div><div id="mediaRows"></div></dialog>
 <dialog id="pinDialog"><div class="section"><h2>中間キーフレーム</h2><button type="button" class="close">閉じる</button></div>
 <div id="pinRows"></div><form id="pinForm" class="settings"><div class="two"><label>画像<select id="pinAsset" required></select></label><label>フレーム位置（0始まり）<input type="number" min="0" step="1" id="pinFrame" required></label></div><div class="actions"><button type="submit">追加</button></div></form></dialog>

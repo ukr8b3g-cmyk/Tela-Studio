@@ -10,28 +10,58 @@ export const singularityW4A8='Minimax-h3_Singularity_ref2va_v1.3_Pruned_w4a8.saf
 
 export const defaultVramBudget='12gb';
 export function explicitVramBudget(value,fallback=defaultVramBudget){
-  const budget=typeof value==='string'?value.trim().toLowerCase():'';
+  const budget=typeof value==='string'||typeof value==='number'?String(value).trim().toLowerCase():'';
   if(!budget||budget==='undefined')return fallback;
   if(['auto','0','off','none'].includes(budget))return defaultVramBudget;
-  return budget;
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(budget)?budget+'gb':budget;
+}
+
+// Applying an accelerator to an explicitly chosen model in the same family
+// must not silently swap that checkpoint for the first stock file.
+export function keepRecipeCheckpoint(shot,base,available){
+  if(!shot.manualWeights||!shot.model||!['ref','fl'].includes(base))return false;
+  if(!/^(?:[a-z]:|[\\/])/i.test(shot.model)&&!available.includes(shot.model))return false;
+  const name=shot.model.split(/[\\/]/).pop();
+  const family=/(?:^|[_-])(ref|fl)2va(?:[_\-.]|$)/i.exec(name)?.[1].toLowerCase();
+  // Only recognize the same INT8 ConvRot format as the stock files.
+  return family===base&&/(?:^|[_-])int8[_-]convrot(?:[_.-]|$)/i.test(name);
+}
+
+// Match known H3 accelerators only when applying a built-in recipe. User
+// presets and subsequent edits can still combine any adapters intentionally.
+export function isSpeedLora(row){
+  if(!row?.file||row.method==='ref')return false;
+  const name=row.file.split(/[\\/]/).pop().replace(/\.safetensors$/i,'');
+  return /^(?:pika_h3_flex_|anyflow2_h3_|pi_h3_|minimax_h3_(?:fl?2v|ref2v)a?_turbo)/i.test(name)||
+    /^(?:minimax[_-]h3[_-])?lightx2v[_-](?:.*[_-])?(?:turbo|\d+step)(?:[_-]|$)/i.test(name);
+}
+
+export function generationLoraNames(rows){
+  return rows.filter(isSpeedLora).map(row=>{
+    const file=row.file.split(/[\\/]/).pop();
+    if(/^anyflow2_h3_/i.test(file))return /_t2va_/i.test(file)?'AnyFlow T2VA':/_ref2va_/i.test(file)?'AnyFlow Ref2VA':'AnyFlow';
+    if(/^pika_h3_flex_/i.test(file))return 'Pika';
+    if(/^pi_h3_/i.test(file))return 'pi-H3';
+    return /[_-]silver[_-]/i.test(file)?'LightX2V Silver':'LightX2V';
+  });
 }
 
 export const generationPresets={
   standard:{label:'Tela標準 · Pika 6ステップ',
     help:'素材に合わせてFL2VAまたはRef2VAの標準モデルとPika LoRAを選びます。',
-    base:'auto',settings:{sampler:'lcm',steps:6,cfg:1,videoShift:12,audioShift:3,spark:true,attentionPrecision:'auto'}},
+    base:'auto',settings:{sampler:'lcm',steps:6,cfg:1,videoShift:12,audioShift:3,spark:true,attentionPrecision:'auto',performance:{spectral:'off'}}},
   anyflow2:{label:'AnyFlow 2.0 Ref2VA · 4ステップ',
     help:'Ref2VA向け。専用LoRAと、TelaのAnyFlow 4ステップ設定を適用します。',
-    settings:{sampler:'euler',schedule:'engine',steps:4,cfg:1,videoShift:12,audioShift:3,spark:true},
+    settings:{sampler:'euler',schedule:'engine',steps:4,cfg:1,videoShift:12,audioShift:3,spark:true,performance:{spectral:'off'}},
     base:'ref',lora:'anyflow2_h3_ref2va_33b_4step_bf16.safetensors'},
   anyflowT2va:{label:'AnyFlow 2.0 T2VA · 4ステップ',
     help:'FL2VA／T2VA用のAnyFlow LoRAと、Euler 4ステップ、CFG 1、Shift 12/3を適用します。QKV分割と音声明瞭化はオフになります。',
     settings:{sampler:'euler',schedule:'engine',steps:4,cfg:1,videoShift:12,audioShift:3,spark:true,
-      audioPreset:'standard',speechClarity:false,performance:{qkvChunk:'off'}},
+      audioPreset:'standard',speechClarity:false,performance:{qkvChunk:'off',spectral:'off'}},
     base:'fl',lora:'anyflow2_h3_t2va_33b_4step_bf16.safetensors'},
   lightx2v:{label:'LightX2V · 8ステップ',
     help:'FL2VA用のTurbo LoRA、Euler 8ステップ、CFG 1、Shift 6/3とLightX2Vのsigma列を適用します。',
-    settings:{sampler:'euler',schedule:'turbo8',steps:8,cfg:1,videoShift:6,audioShift:3},
+    settings:{sampler:'euler',schedule:'turbo8',steps:8,cfg:1,videoShift:6,audioShift:3,spark:true,performance:{spectral:'off'}},
     base:'fl',lora:'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',
     alternatives:['minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors','minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors']}
 };
@@ -75,9 +105,9 @@ const recordedPresets={
   custom:{label:'カスタムsigma列'}
 };
 
-export const samplerOptions=[['lcm','LCM'],['euler','Euler'],['piflow','pi-Flow'],['euler_ancestral','Euler Ancestral'],
+export const samplerOptions=[['lcm','LCM'],['euler','Euler'],['piflow','pi-Flow'],['euler_ancestral','Euler Ancestral'],['res_2s','RES 2S'],
   ['res_multistep','RES Multistep'],['dpmpp_2m','DPM++ 2M'],['dpmpp_2m_sde','DPM++ 2M SDE'],['er_sde','ER-SDE'],['dpmpp_3m_sde','DPM++ 3M SDE']];
-export const samplersWithHistory=new Set(samplerOptions.slice(4).map(([id])=>id));
+export const samplersWithHistory=new Set(['res_multistep','dpmpp_2m','dpmpp_2m_sde','er_sde','dpmpp_3m_sde']);
 
 export function sigmaKnots(input){
   const entries=String(input??'').trim().split(/[,\s]+/);
@@ -92,7 +122,7 @@ export function renderPrompt(shot){
   const beats=shot.windowPrompt.trim().split(/\r?\n/).map(text=>text.trim()).filter(Boolean);
   return shot.frames<=(shot.windows?.frames??141)?beats[0]:beats.join(' || ');
 }
-export const endpointImage=(shot,key)=>shot.mode==='fl'||shot.mode==='ref'&&key==='first'&&shot.firstForRef?shot[key]:'';
+export {endpointImage} from './shot-inputs.js';
 
 export function presetValues(shot){
   const defaults=presets[shot.schedule]??recordedPresets[shot.schedule];
@@ -106,6 +136,68 @@ export function shiftFor(shot){
     videoShift:shot.videoShift??preset.videoShift??(shot.mode==='fl'?6:12),
     audioShift:shot.audioShift??preset.audioShift??3
   };
+}
+
+// Fixed sigma lists describe exactly one step count. A manual count is authoritative.
+export function setSamplingSteps(shot,steps){
+  const schedule=scheduleFor(shot);
+  const count=schedule==='custom'?sigmaKnots(shot.customSigmas).length-1:fixedScheduleSteps(schedule);
+  if(count!=null&&steps!=null&&count!==steps){
+    Object.assign(shot,{sampler:samplerFor(shot),...shiftFor(shot),schedule:'engine'});
+    delete shot.presetSettings;
+  }else shot.schedule=schedule;
+  shot.steps=steps??count;
+}
+
+export function samplingArgs(shot){
+  const schedule=scheduleFor(shot),{videoShift}=shiftFor(shot);
+  if(schedule==='custom')return ['--knots',sigmaKnots(shot.customSigmas).join(',')];
+  if(schedule==='beta57')return ['--knots',beta57Knots(shot.steps,videoShift)];
+  if(schedule==='turbo8')return ['--knots',shiftedKnots([1,7/8,6/8,5/8,4/8,3/8,2/8,1/8,0],videoShift)];
+  if([flPikaSchedule,refPikaSchedule,'pika6'].includes(schedule))return ['--knots',flPikaKnots(videoShift)];
+  return ['--steps',String(shot.steps)];
+}
+
+// A recipe contains controls, never a shot, prompt, media IDs or an output path.
+export function captureGenerationSettings(shot,{weights=false,seed=false}={}){
+  const schedule=scheduleFor(shot);
+  const saved={
+    sampler:samplerFor(shot),schedule,steps:shot.steps,cfg:shot.cfg??1,...shiftFor(shot),
+    customSigmas:schedule==='custom'?(shot.customSigmas??''):'',
+    attentionPrecision:shot.attentionPrecision||'auto',budget:explicitVramBudget(shot.budget),
+    spark:shot.spark!==false,performance:shot.performance??{},
+    audioPreset:shot.audioPreset||'standard',speechClarity:shot.speechClarity===true,
+    chunked:shot.chunked===true,windows:shot.windows??{}
+  };
+  if(shot.mode==='ref'||(!shot.mode&&shot.refTokens!==undefined))saved.refTokens=shot.refTokens||'full';
+  if(shot.keyframeUntil!=null)saved.keyframeUntil=shot.keyframeUntil;
+  if(seed)saved.seed=shot.seed??-1;
+  if(weights){
+    const components={...shot.engineConfig?.components};
+    if(schedule===dwdSchedule){
+      const legacy=shot.presetSettings?.weights;
+      for(const [key,field] of Object.entries(presetComponentFields))if(legacy?.[field])components[key]=legacy[field];
+      if(legacy?.adapter)components['dwd-adapter']=legacy.adapter;
+    }
+    Object.assign(saved,{
+      model:schedule===dwdSchedule?shot.presetSettings?.weights?.model||shot.model:shot.model,
+      lora:shot.lora||'',strength:shot.strength??1,method:shot.method||'branch',
+      extraLoras:(shot.extraLoras||[]).filter(row=>row.file),
+      engineConfig:{modelRoot:shot.engineConfig?.modelRoot,components}
+    });
+    if(saved.refTokens!==undefined)saved.codecLora=shot.codecLora||'';
+  }
+  setSamplingSteps(saved,saved.steps);
+  return structuredClone(saved);
+}
+
+export function applyGenerationSettings(shot,settings){
+  const weights=Object.hasOwn(settings,'model'),seed=Object.hasOwn(settings,'seed');
+  const values=captureGenerationSettings(settings,{weights,seed});
+  if(shot.mode!=='ref'){delete values.refTokens;delete values.codecLora;}
+  if(weights)shot.manualWeights=true;
+  delete shot.presetSettings;
+  Object.assign(shot,values);
 }
 
 export const presetComponentFields={
@@ -122,9 +214,13 @@ export function usesComponent(shot,key){
   return key==='video-vae';
 }
 
+function shiftedKnots(values,videoShift){
+  return values.map(t=>Number((videoShift*t/(1+(videoShift-1)*t)).toFixed(6))).join(',');
+}
+
 // Pika's six noise levels before applying the video shift.
 export function flPikaKnots(videoShift){
-  return [1,.75,.5,.25,.1,.04,0].map(t=>Number((videoShift*t/(1+(videoShift-1)*t)).toFixed(6))).join(',');
+  return shiftedKnots([1,.75,.5,.25,.1,.04,0],videoShift);
 }
 
 const beta57Default='1,0.989805375,0.968609865,0.932714617,0.871938980,0.763505402,0.563134978,0.235294118,0';

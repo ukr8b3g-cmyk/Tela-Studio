@@ -29,52 +29,61 @@
       "license": "https://ffmpeg.org/legal.html",
       "unpackedBytes": 310354584
     },
-    "tela0518": {
-      "version": "0.5.18",
+    "tela063": {
+      "version": "0.6.3",
       "archive": "tela-windows-x86_64-cu134.zip",
-      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.5.18/tela-windows-x86_64-cu134.zip",
-      "bytes": 503203046,
-      "sha256": "9a960327b4cab148c8aa9f29b33f75335f6301e6e092ef9924f7735ba2f79311",
+      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.6.3/tela-windows-x86_64-cu134.zip",
+      "bytes": 486208847,
+      "sha256": "c66bb825d6725f7fbb15f4c2f16b22d0a1adbc18f2d5c96681eafb74e1dc0f89",
       "required": [
         "bin/tela.exe",
-        "bin/h3.dll",
         "bin/tela.dll",
         "bin/cudart64_13.dll",
         "bin/cublasLt64_13.dll",
-        "assets/qwen2-tokenizer/vocab.json"
+        "assets/qwen2-tokenizer/vocab.json",
+        "bin/avcodec-59.dll",
+        "bin/avformat-59.dll",
+        "bin/avutil-57.dll",
+        "assets/qwen2-tokenizer/merges.txt"
       ],
       "platform": "win32",
       "arch": "x64",
       "features": [
         "render",
-        "serve"
+        "serve",
+        "codecopsd"
       ],
-      "license": "https://github.com/sfumato-ai/tela/blob/v0.5.18/LICENSE",
-      "unpackedBytes": 837156115
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.6.3/LICENSE",
+      "unpackedBytes": 795131243,
+      "cacheName": "tela-v0.6.3-cu134-verified.zip"
     },
-    "tela0518-cu128": {
-      "version": "0.5.18",
+    "tela063-cu128": {
+      "version": "0.6.3",
       "archive": "tela-windows-x86_64-cu128.zip",
-      "cacheName": "tela-v0.5.18-cu128-verified.zip",
-      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.5.18/tela-windows-x86_64-cu128.zip",
-      "bytes": 629624367,
-      "sha256": "96b9c5c5c1f8bb78d15d07aadb275b71b65f72466a157b4b06fdb246732d030a",
+      "cacheName": "tela-v0.6.3-cu128-verified.zip",
+      "url": "https://github.com/sfumato-ai/tela/releases/download/v0.6.3/tela-windows-x86_64-cu128.zip",
+      "bytes": 612056240,
+      "sha256": "5b15704864bd5cca3443791d7c19a467caf5f11565f57cdd2bdcff25afde68ae",
       "required": [
         "bin/tela.exe",
-        "bin/h3.dll",
         "bin/tela.dll",
         "bin/cudart64_12.dll",
         "bin/cublasLt64_12.dll",
-        "assets/qwen2-tokenizer/vocab.json"
+        "assets/qwen2-tokenizer/vocab.json",
+        "bin/avcodec-59.dll",
+        "bin/avformat-59.dll",
+        "bin/avutil-57.dll",
+        "assets/qwen2-tokenizer/merges.txt"
       ],
       "platform": "win32",
       "arch": "x64",
       "features": [
         "render",
-        "serve"
+        "serve",
+        "codecopsd"
       ],
-      "license": "https://github.com/sfumato-ai/tela/blob/v0.5.18/LICENSE",
-      "unpackedBytes": 1076118579
+      "license": "https://github.com/sfumato-ai/tela/blob/v0.6.3/LICENSE",
+      "unpackedBytes": 1029930123
     },
     "steppe0518-cu134": {
       "version": "0.5.18",
@@ -82,7 +91,7 @@
       "bytes": 52070566,
       "sha256": "bbdb4ded6764d771134a4be1b9e345fa0944e0afafc872439b7efd07efa8dcfd",
       "bundled": true,
-      "requires": "tela0518",
+      "requires": "tela063",
       "reuseDependencyBins": true,
       "required": [
         "bin/tela.exe",
@@ -109,7 +118,7 @@
       "bytes": 62459649,
       "sha256": "5bbf3e849cfab061c779d5e72ab1f951c742f5ab20a90143d11e56d901bdfe9d",
       "bundled": true,
-      "requires": "tela0518-cu128",
+      "requires": "tela063-cu128",
       "reuseDependencyBins": true,
       "required": [
         "bin/tela.exe",

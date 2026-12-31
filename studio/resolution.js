@@ -1,3 +1,4 @@
+import {endpointImage} from './shot-inputs.js';
 import {x2Schedule,x2Grid} from './x2.js';
 
 export const steppeModelId='latent_upscale_models/steppe_h3_video_259M_4step.safetensors';
@@ -49,7 +50,7 @@ export function videoGrid(s){
 }
 
 export function videoAspectSource(s,assets){
-  const candidates=(s.mode==='fl'?[s.first,s.last]:s.refs??[]).filter(id=>{
+  const candidates=[endpointImage(s,'first'),endpointImage(s,'last'),...(s.mode==='fl'?[]:s.refs??[])].filter(id=>{
     const kind=assets.get(id)?.kind;
     return kind==='image'||kind==='video';
   });
