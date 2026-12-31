@@ -6,7 +6,7 @@ Tela Studioは、[Tela](https://github.com/sfumato-ai/tela)を使ってMiniMax H
 
 <img src="docs/screenshots/studio-overview-ja.png" width="760" alt="開始画像、プロンプト、タイムラインを表示したTela Studioの全体画面">
 
-**beta.14** · 開始・終了画像からLM Studioでプロンプトを作れます。秋の橋の作例は、候補作成から音声付き動画の保存まで **86.71秒** でした。
+**beta.14** · LM Studioで開始・終了画像からプロンプトを作れます。RTX 5060 Ti 16 GBでモデルを常駐させ、入力キャッシュを無効にして[5.17秒の動画を3本](#常駐後の3回平均)生成したところ、保存まで **平均34.97秒** でした。
 
 [セットアップ](#1-起動と自動セットアップ) · [AI文作成](#lm-studioでプロンプトを作る) · [今回の動画と計測](#秋の橋の作例と計測結果) · [プリセットとダウンロード](#5-生成プリセットとダウンロード) · [履歴と比較](#7-履歴部分再生成動画比較) · [計測結果](#4つの生成プリセットのgpu計測)
 
@@ -90,6 +90,38 @@ CodecOPSDは **音声・参照 → 参照トークン → CodecOPSD** からセ�
 </details>
 
 ## 秋の橋の作例と計測結果
+
+### 常駐後の3回平均
+
+AnyFlow 2.0 Ref2VAで **5.17秒** の動画を3本作成しました。生成開始からMP4保存までは **平均34.97秒**、各回のピークVRAMの平均は **13.43 GiB** でした。開始画像・終了画像・参照音声・シードを固定し、しぐさとセリフを指定するプロンプトだけを毎回変えました。
+
+サムネイルをクリックすると音声付きで再生できます。3本とも最後まで聴き、指定したセリフが1回だけ聞こえ、末尾で繰り返されないことを確認しました。
+
+| 作例 | 灯籠 | 月 | 紅葉 |
+| --- | :---: | :---: | :---: |
+| 音声付きで再生 | [<img src="docs/benchmarks/anyflow-ref2va-warm/lanterns.jpg" width="158" alt="灯籠の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/moon.jpg" width="158" alt="月の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/moon.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/leaf.jpg" width="158" alt="紅葉の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) |
+| 生成から保存まで | 34.992秒 | 34.989秒 | 34.929秒 |
+| ピークVRAM | 13.42 GiB | 13.47 GiB | 13.41 GiB |
+| セリフ（英語） | The lanterns look like stars on the water. | Can you see the moon between those branches? | I'll save this little autumn leaf for you. |
+
+**計測PC** · GeForce RTX 5060 Ti 16 GB、ドライバー616.92 · AMD Ryzen 9 3900X · RAM 64 GiB · Windows 11 Pro ビルド26300。
+
+**生成条件** · Tela Studio v0.1.0-beta.14 · Tela v0.6.3 cu134 · Singularity V3 × 10ErosMaxRaw Ref2VA INT8 ConvRot（21.05 GB）· AnyFlow 2.0 Ref2VA LoRA（2.78 GB、fold、強度1）· Euler、4ステップ、CFG 1、Shift 12/3、シード42 · 660×888、24 fps、124フレーム · 生成音声、**声を明瞭にする** オン、BGMなし。
+
+**今回の計測に限り、入力キャッシュを無効にしました。** 別フォルダーの検証環境で `tela serve` に `--encode-cache=off` を指定し、3回とも入力5項目すべてがログで `miss` になったことを確認しました。モデルは同じプロセスに常駐させたままです。計測時間には余白の除去と音声処理を含み、ウォームアップとLM Studioでのプロンプト作成は含みません。
+
+[3本のプロンプト全文・生成設定・計測記録](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
+
+<details>
+<summary>解像度の変化・VRAMの測り方・キャッシュの確認</summary>
+
+- Sparkをオン（Top-K 0.15、Warmup 0、最小トークン数0）にし、Spectral Tracingに `0.5@0,1@2` を指定しました。内部では352×480から672×896に拡大し、余白を除いて660×888で保存しています。映像はH.264（CRF 16）、音声は32 kHzのステレオAACです。
+- 250ミリ秒ごとにGPU全体のVRAM使用量を記録しました。12 GBはTelaに指定した予算です。実測ピークにはGPU上のほかのメモリ使用量も含まれます。
+- 3回ともログは `prompt=miss sheet=miss guide=miss sound=miss keyframes=miss` でした。変換済みのテキストエンコーダーの重みと、CPUでサイズ調整した画像2枚は再利用しました。ウォームアップ後、各プロンプトで1回ずつ生成しました。
+
+</details>
+
+### LM Studioでのプロンプト作成を含む初回生成
 
 [<img src="docs/benchmarks/lm-studio/bridge.jpg" width="190" alt="秋の橋で話す約5秒の動画を音声付きで再生">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.14/docs/benchmarks/lm-studio/autumn-bridge.mp4)
 

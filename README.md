@@ -6,7 +6,7 @@ Generate MiniMax H3 video with sound on your Windows PC. Tela Studio runs [Tela]
 
 <img src="docs/screenshots/studio-overview-en.png" width="760" alt="Tela Studio workspace with the example start image, prompt, and timeline">
 
-**Beta.14** · Draft a prompt from the start and end images with LM Studio. The autumn bridge example took **86.71 seconds** from requesting a draft to saving the video with sound.
+**Beta.14** · Draft a prompt from two images with LM Studio. With the model loaded and input caching off, [three 5.17-second clips](#three-warm-renders-with-input-caching-off) averaged **34.97 seconds** to render and save on an RTX 5060 Ti 16 GB.
 
 [Setup](#1-start-and-set-up) · [LM Studio](#draft-a-prompt-with-lm-studio) · [Video and timings](#autumn-bridge-video-and-timings) · [Presets and downloads](#5-generation-presets-and-downloads) · [History and comparison](#7-history-local-edits-and-video-comparison) · [Benchmarks](#four-preset-gpu-test)
 
@@ -90,6 +90,38 @@ Open **Instructions** or expand **System prompt and connection**. The template f
 </details>
 
 ## Autumn bridge video and timings
+
+### Three warm renders with input caching off
+
+With AnyFlow 2.0 Ref2VA, a **5.17-second** video took **34.97 seconds** on average from job start to the saved MP4. The mean of the three peak VRAM readings was **13.43 GiB**. We kept the start image, end image, voice reference and seed fixed. Only the prompt changed, including the gesture and the line of dialogue.
+
+Click a thumbnail to play the clip with sound. We listened to all three clips. Each line was spoken once, with no repeat at the end.
+
+| Clip | Lanterns | Moon | Maple leaf |
+| --- | :---: | :---: | :---: |
+| Play with sound | [<img src="docs/benchmarks/anyflow-ref2va-warm/lanterns.jpg" width="158" alt="Play Lanterns with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/lanterns.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/moon.jpg" width="158" alt="Play Moon with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/moon.mp4) | [<img src="docs/benchmarks/anyflow-ref2va-warm/leaf.jpg" width="158" alt="Play Maple leaf with sound">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@9bcd7c55153fbc9be0c73d888bfba37c908ebd8d/docs/benchmarks/anyflow-ref2va-warm/leaf.mp4) |
+| Render to save | 34.992 s | 34.989 s | 34.929 s |
+| Peak VRAM | 13.42 GiB | 13.47 GiB | 13.41 GiB |
+| Spoken line | The lanterns look like stars on the water. | Can you see the moon between those branches? | I'll save this little autumn leaf for you. |
+
+**Test PC** · GeForce RTX 5060 Ti 16 GB, driver 616.92 · AMD Ryzen 9 3900X · 64 GiB RAM · Windows 11 Pro build 26300.
+
+**Generation** · Tela Studio v0.1.0-beta.14 · Tela v0.6.3 cu134 · Singularity V3 × 10ErosMaxRaw Ref2VA INT8 ConvRot (21.05 GB) · AnyFlow 2.0 Ref2VA LoRA (2.78 GB, fold, strength 1) · Euler, 4 steps, CFG 1, Shift 12/3, seed 42 · 660 × 888, 124 frames at 24 fps · generated voice with **Clarify Speech** on, no music.
+
+**Input caching was disabled** for this test only. We passed `--encode-cache=off` to `tela serve` in a separate test installation. All three logs showed `miss` for all five inputs. The same process kept the model loaded. Timings include cropping and audio processing, and exclude warm-up and LM Studio prompt drafting.
+
+[Full prompts, settings and measurements](docs/benchmarks/anyflow-ref2va-warm/measurements.json)
+
+<details>
+<summary>Resolution, memory and cache checks</summary>
+
+- We enabled Spark (Top-K 0.15, warmup 0, minimum tokens 0) and Spectral Tracing with `0.5@0,1@2`. Tela rendered at 352 × 480, then 672 × 896. Studio cropped to 660 × 888 and saved H.264 (CRF 16) with 32 kHz stereo AAC.
+- We sampled total GPU memory use every 250 ms. The 12 GB setting is Tela’s memory budget. Other allocations on the GPU count toward the observed peak.
+- The logs showed `prompt=miss sheet=miss guide=miss sound=miss keyframes=miss`. The prepacked text encoder weights and the two images already resized on the CPU were reused. We ran each prompt once after warm-up.
+
+</details>
+
+### First render with LM Studio
 
 [<img src="docs/benchmarks/lm-studio/bridge.jpg" width="190" alt="Play the five-second autumn bridge video with speech">](https://cdn.jsdelivr.net/gh/ukr8b3g-cmyk/Tela-Studio@v0.1.0-beta.14/docs/benchmarks/lm-studio/autumn-bridge.mp4)
 
